@@ -9,7 +9,7 @@ from pathlib import Path
 from ultralytics import YOLO
 
 # Load YOLO pre-trained model
-model = YOLO("yolov8s.pt")
+model = YOLO("yolov8n.pt")
 
 # Export to ONNX
 exported_path_str = model.export(
