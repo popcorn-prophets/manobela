@@ -13,6 +13,7 @@ class VideoFrameResult(BaseModel):
     """
     Data returned for each processed video frame.
     """
+
     timestamp: str
     face_landmarks: list[float] | None = None
     object_detections: list[ObjectDetection] | None = None
@@ -23,6 +24,7 @@ class VideoMetadata(BaseModel):
     """
     Metadata about the processed video.
     """
+
     duration_sec: float
     total_frames_processed: int
     fps: int
@@ -33,5 +35,6 @@ class VideoProcessingResponse(BaseModel):
     """
     Response model for video processing results.
     """
+
     video_metadata: VideoMetadata
     frames: list[VideoFrameResult] | None = None

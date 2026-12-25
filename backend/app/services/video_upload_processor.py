@@ -25,6 +25,7 @@ class VideoProcessingResult:
     """
     Result of processing an uploaded video.
     """
+
     metadata: VideoMetadata
     frames: list[VideoFrameResult]
 
