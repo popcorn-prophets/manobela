@@ -16,7 +16,7 @@ We do **not** collect personal information such as your name, email, phone numbe
 
 ### 1.2 Camera and Sensor Data
 
-The App requires access to your device’s camera to operate. Where your camera video and any videos you choose to upload are analyzed depends on the **On-Device Processing** setting, which is available on Android:
+The App requires access to your device’s camera to operate. Where your camera video and any videos you choose to upload are analyzed depends on the **On-Device Processing** setting, which is available on Android and on by default there:
 
 - **On:** Video is analyzed on your device and is not sent to our servers.
 - **Off, or on devices without this setting:** Video is sent to our server, unless you configure a different one. Connections to our server are encrypted. If you configure a server with an `http` address, uploaded videos are sent to it without encryption. Live video is analyzed as it arrives and is not recorded. It may pass through a relay service, which cannot view it. Uploaded videos are stored temporarily on the server for analysis, then deleted.
@@ -82,7 +82,7 @@ We are not responsible for unauthorized access to your device or data if your de
 You may choose to:
 
 - Revoke camera permission (the App may not function properly without it)
-- Turn on On-Device Processing, where available, to keep video on your device
+- Keep On-Device Processing on, where available, to keep video on your device
 - Turn off session logging at any time
 - Delete the App and any stored local data
 

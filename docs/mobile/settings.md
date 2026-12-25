@@ -4,7 +4,7 @@
 
 - apiBaseUrl: API base URL.
 - wsBaseUrl: WebSocket base URL.
-- inferenceMode: where video is analyzed, `webrtc` (default) or `on-device`. Android only; iOS always uses `webrtc`.
+- inferenceMode: where video is analyzed, `on-device` (default) or `webrtc`. Android only; iOS always uses `webrtc`.
 - enableSpeechAlerts: toggle speech alerts.
 - enableHapticAlerts: toggle haptic alerts.
 - enableSessionLogging: toggle session logging.

@@ -95,7 +95,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: [
       {
         type: 'paragraph',
-        text: 'Connection issues: Check internet connection, restart app, verify server URL in Settings, avoid networks with firewalls. On Android, you can also turn on On-Device Processing to monitor without a connection',
+        text: 'Connection issues: Check internet connection, restart app, verify server URL in Settings, avoid networks with firewalls. On Android, keep On-Device Processing on to monitor without a connection',
       },
       { type: 'spacer', text: '' },
       {
@@ -110,7 +110,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { type: 'spacer', text: '' },
       {
         type: 'paragraph',
-        text: 'Battery: Keep device plugged in during long drives, check low battery warnings. On-Device Processing uses more battery',
+        text: 'Battery: Keep device plugged in during long drives, check low battery warnings. On-Device Processing uses more battery, and you can turn it off in Settings',
       },
       { type: 'spacer', text: '' },
       {

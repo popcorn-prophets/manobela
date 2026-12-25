@@ -27,13 +27,13 @@ const faqItems: FaqItem[] = [
     value: 'item-2',
     question: 'How does it work?',
     answer:
-      'Manobela checks video from your phone camera for signs of drowsiness and distraction, and alerts you right away. On Android, you can choose to analyze the video on your phone. Otherwise, it is streamed over an encrypted connection to a server.',
+      'Manobela checks video from your phone camera for signs of drowsiness and distraction, and alerts you right away. On Android, the video is analyzed on your phone by default. Otherwise, it is streamed over an encrypted connection to a server.',
   },
   {
     value: 'item-3',
     question: 'Does it work on any phone?',
     answer:
-      'Most phones with a camera and an internet connection can use server processing. On-device processing is available on Android, works without a connection, and uses more battery.',
+      'It works on most phones with a camera. Android phones analyze video on the phone by default, which works without a connection but uses more battery. Server processing needs an internet connection.',
   },
   {
     value: 'item-4',
