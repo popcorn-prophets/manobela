@@ -1,0 +1,11 @@
+nodeLinker: hoisted
+
+# These packages work without their install scripts.
+allowBuilds:
+  esbuild: false
+  unrs-resolver: false
+
+# Security fixes for versions pinned by parent packages.
+overrides:
+  "postcss@>=8 <8.5.23": ^8.5.23
+  "semver@>=7 <7.8.6": ^7.8.6
