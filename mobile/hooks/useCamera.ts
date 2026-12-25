@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { mediaDevices, MediaStream } from 'react-native-webrtc';
 import { Constraints } from 'react-native-webrtc/lib/typescript/getUserMedia';
-import { useCameraOwnerStore } from '@/stores/cameraOwnerStore';
 
 interface UseCameraReturn {
   localStream: MediaStream | null;
@@ -9,16 +8,12 @@ interface UseCameraReturn {
 
 /**
  * Initializes the front-facing camera and exposes a MediaStream.
- * Releases it while the native inference module owns the camera.
  */
 export function useCamera(): UseCameraReturn {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const ownsCamera = useCameraOwnerStore((state) => state.owner === 'webrtc');
 
   useEffect(() => {
-    if (!ownsCamera) return;
-
     let active = true;
 
     async function initCamera() {
@@ -50,14 +45,13 @@ export function useCamera(): UseCameraReturn {
 
     initCamera();
 
-    // Stop all tracks when the component unmounts or gives up the camera
+    // Stop all tracks when the component unmounts
     return () => {
       active = false;
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
-      setLocalStream(null);
     };
-  }, [ownsCamera]);
+  }, []);
 
   return { localStream };
 }

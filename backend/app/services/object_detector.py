@@ -227,9 +227,9 @@ class YoloObjectDetector(ObjectDetector):
             boxes = YoloObjectDetector._xywh_to_xyxy(boxes)
 
             # Undo letterbox
-            boxes /= ratio
             boxes[:, [0, 2]] -= pad[0]
             boxes[:, [1, 3]] -= pad[1]
+            boxes /= ratio
 
             # Clip / normalize
             h, w = orig_shape
