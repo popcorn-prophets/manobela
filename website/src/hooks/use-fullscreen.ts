@@ -13,6 +13,7 @@ export function useFullscreen() {
     document.addEventListener('fullscreenchange', handleFullscreenChange);
 
     // Initial check
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsFullscreen(!!document.fullscreenElement);
 
     return () => {

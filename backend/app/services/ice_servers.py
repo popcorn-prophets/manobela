@@ -13,7 +13,6 @@ async def get_ice_servers() -> list[RTCIceServer]:
     """
     Return ICE servers list.
     """
-    global cred_api_key
     ice_servers: list[RTCIceServer] = []
 
     # Include fallback STUN servers

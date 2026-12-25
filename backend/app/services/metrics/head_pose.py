@@ -31,6 +31,7 @@ class HeadPoseMetricOutput(MetricOutputBase, total=False):
         calibrating: Whether the baseline is being calibrated for this session.
         head_pose_sustained: Fraction of the minimum sustained duration that has elapsed for the most deviant axis.
     """
+
     yaw_alert: bool
     pitch_alert: bool
     roll_alert: bool
@@ -154,7 +155,11 @@ class HeadPoseMetric(BaseMetric):
                 calibrating=self._baseline_yaw is None,
             )
 
-        if self._baseline_yaw is None:
+        if (
+            self._baseline_yaw is None
+            or self._baseline_pitch is None
+            or self._baseline_roll is None
+        ):
             self._baseline_sum_yaw += yaw
             self._baseline_sum_pitch += pitch
             self._baseline_sum_roll += roll

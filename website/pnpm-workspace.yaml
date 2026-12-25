@@ -4,4 +4,4 @@ allowBuilds:
 
 # Security fix for a version pinned by @tailwindcss/typography.
 overrides:
-  "postcss-selector-parser@>=6 <6.1.6": ^6.1.6
+  'postcss-selector-parser@>=6 <6.1.6': ^6.1.6
