@@ -43,3 +43,11 @@ subgraph Prod["Production"]
 end
 class Prod transparent
 ```
+
+## Mobile release
+
+1. Set `version` in `mobile/app.json` and merge it to `main`.
+2. Tag that commit and push the tag, for example `git tag v1.1.0 && git push origin v1.1.0`.
+3. The release workflow builds the APK on GitHub and attaches it to a draft release. Try it, then publish the release.
+
+The build does not use EAS cloud builds. It needs the `EXPO_TOKEN` repository secret to get the signing key and build number from EAS.
