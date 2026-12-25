@@ -21,10 +21,6 @@ export type NativeFrame = {
   landmarks: number[] | null;
   /** Null when the detector has no new result, empty when it found no phone. */
   detections: ObjectDetection[] | null;
-  faceMs: number;
-  objectMs: number | null;
-  /** Frames the camera delivered since start, including skipped ones. */
-  cameraFrames: number;
 };
 
 type Events = {
@@ -37,7 +33,6 @@ declare class DriverInferenceModule extends NativeModule<Events> {
   start(options: InferenceOptions): Promise<void>;
   stop(): Promise<void>;
   release(): Promise<void>;
-  getThermalStatus(): number;
 }
 
 /** Null on platforms and builds without the native module. */

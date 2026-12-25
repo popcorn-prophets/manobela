@@ -1,8 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+/** Where live video is analyzed: on the backend over WebRTC, or on this phone. */
+export type InferenceMode = 'webrtc' | 'on-device';
+
 export type Settings = {
   apiBaseUrl: string;
   wsBaseUrl: string;
+  inferenceMode: InferenceMode;
 
   enableSpeechAlerts: boolean;
   enableHapticAlerts: boolean;
@@ -18,6 +22,7 @@ const DEFAULT_WS_BASE = 'wss://api.manobela.site/ws';
 export const defaultSettings: Settings = {
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE ?? DEFAULT_API_BASE,
   wsBaseUrl: process.env.EXPO_PUBLIC_WS_BASE ?? DEFAULT_WS_BASE,
+  inferenceMode: 'webrtc',
 
   enableSpeechAlerts: true,
   enableHapticAlerts: true,
@@ -33,6 +38,7 @@ const mergeSettings = (stored?: Partial<Settings>): Settings => {
     ...defaultSettings,
     ...(api ? { apiBaseUrl: api } : {}),
     ...(ws ? { wsBaseUrl: ws } : {}),
+    ...(stored?.inferenceMode === 'on-device' ? { inferenceMode: 'on-device' } : {}),
     ...(typeof stored?.enableSpeechAlerts === 'boolean'
       ? { enableSpeechAlerts: stored.enableSpeechAlerts }
       : {}),

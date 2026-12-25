@@ -6,6 +6,8 @@ import { useColorScheme } from 'nativewind';
 import { useInsightRefresh } from '@/hooks/useInsightsRefresh';
 import { useDatabase } from '@/components/database-provider';
 import { useSettings } from '@/hooks/useSettings';
+import { useSessionStore } from '@/stores/sessionStore';
+import { DriverInference } from '@/modules/driver-inference';
 import { clearLoggedSessions } from '@/services/logging/clear-logged-sessions';
 import { Section } from '@/components/setting/settings-section';
 import { SettingRow } from '@/components/setting/settings-row';
@@ -14,7 +16,7 @@ import {
   Trash2,
   Globe,
   HelpCircle,
-  Gauge,
+  Cpu,
   Github,
   Info,
   ShieldCheck,
@@ -31,10 +33,6 @@ import {
   Database,
   Link,
 } from 'lucide-react-native';
-
-// Release builds need the flag, since debug builds are too slow to benchmark.
-const showInferenceBenchmark =
-  __DEV__ || process.env.EXPO_PUBLIC_ENABLE_INFERENCE_BENCHMARK === '1';
 
 const websiteUrl = process.env.EXPO_PUBLIC_WEBSITE_BASE || 'https://manobela.site';
 const githubUrl =
@@ -56,6 +54,7 @@ export default function SettingsScreen() {
   const { colorScheme, setColorScheme } = useColorScheme();
 
   const { settings, saveSettings } = useSettings();
+  const isMonitoring = useSessionStore((state) => state.isMonitoring);
 
   const isDarkMode = colorScheme === 'dark';
   const appName = Constants.expoConfig?.name ?? 'Manobela';
@@ -149,6 +148,34 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      {DriverInference && (
+        <Section title="Monitoring">
+          <SettingRow
+            icon={Cpu}
+            label="On-Device Processing"
+            value={
+              isMonitoring
+                ? 'Stop monitoring to change this'
+                : settings.inferenceMode === 'on-device'
+                  ? 'On, video stays on this phone'
+                  : 'Off, video is sent to the server'
+            }
+            rightElement={
+              <Switch
+                checked={settings.inferenceMode === 'on-device'}
+                disabled={isMonitoring}
+                onCheckedChange={(v) =>
+                  saveSettings({
+                    ...settings,
+                    inferenceMode: v ? 'on-device' : 'webrtc',
+                  })
+                }
+              />
+            }
+          />
+        </Section>
+      )}
+
       <Section title="Privacy">
         <SettingRow
           icon={Database}
@@ -232,13 +259,6 @@ export default function SettingsScreen() {
           label="Configure URL"
           onPress={() => router.push('/settings/api-urls')}
         />
-        {showInferenceBenchmark && (
-          <SettingRow
-            icon={Gauge}
-            label="Inference Benchmark"
-            onPress={() => router.push('/settings/inference-benchmark')}
-          />
-        )}
       </Section>
 
       <Section title="Danger Zone" destructive>

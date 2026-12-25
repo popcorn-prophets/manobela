@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Alert, View, ScrollView } from 'react-native';
+import { Alert, View, ScrollView, StyleSheet } from 'react-native';
+import { RTCView } from 'react-native-webrtc';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLowBattery } from '@/hooks/useLowBattery';
-import { useCamera } from '@/hooks/useCamera';
 import { useMonitoringSession } from '@/hooks/useMonitoringSession';
 import { useAlerts } from '@/hooks/useAlerts';
 import { MediaStreamView } from '@/components/media-stream-view';
@@ -13,6 +13,7 @@ import { Text } from '@/components/ui/text';
 import { useSettings } from '@/hooks/useSettings';
 import { useCoordinationStore } from '@/stores/coordinationStore';
 import { speak } from '@/services/speech';
+import { CameraPreviewView } from '@/modules/driver-inference';
 
 export default function MonitorScreen() {
   useKeepAwake();
@@ -34,9 +35,9 @@ export default function MonitorScreen() {
     return baseUrl ? `${baseUrl}/driver-monitoring` : '';
   }, [settings.wsBaseUrl]);
 
-  const { localStream } = useCamera();
-
   const {
+    mode,
+    stream,
     sessionState,
     inferenceData,
     clientId,
@@ -46,11 +47,8 @@ export default function MonitorScreen() {
     stop,
     sessionDurationMs,
     recalibrateHeadPose,
-    dataChannelState,
-  } = useMonitoringSession({
-    url: wsUrl,
-    stream: localStream,
-  });
+    canRecalibrate,
+  } = useMonitoringSession({ url: wsUrl });
 
   useAlerts({
     metrics: inferenceData?.metrics ?? null,
@@ -133,13 +131,27 @@ export default function MonitorScreen() {
   }, [shouldStopMonitoring, sessionState, stop, clearMonitoringStopRequest]);
 
   const aspectRatio = useMemo(() => {
-    const width = inferenceData?.resolution?.width ?? 320;
-    const height = inferenceData?.resolution?.height ?? 480;
+    const [defaultWidth, defaultHeight] = mode === 'on-device' ? [480, 640] : [320, 480];
+    const width = inferenceData?.resolution?.width ?? defaultWidth;
+    const height = inferenceData?.resolution?.height ?? defaultHeight;
     return width / height;
-  }, [inferenceData?.resolution?.width, inferenceData?.resolution?.height]);
+  }, [mode, inferenceData?.resolution?.width, inferenceData?.resolution?.height]);
+
+  let preview = null;
+  if (mode === 'on-device' && CameraPreviewView) {
+    preview = <CameraPreviewView style={StyleSheet.absoluteFill} />;
+  } else if (stream) {
+    preview = (
+      <RTCView
+        streamURL={stream.toURL()}
+        objectFit="cover"
+        style={StyleSheet.absoluteFill}
+        mirror
+      />
+    );
+  }
 
   const isCalibrating = inferenceData?.metrics?.head_pose?.calibrating === true;
-  const canRecalibrate = sessionState === 'active' && dataChannelState === 'open';
 
   const lastErrorRef = useRef<string | null>(null);
 
@@ -150,8 +162,8 @@ export default function MonitorScreen() {
     }
     if (error === lastErrorRef.current) return;
     lastErrorRef.current = error;
-    Alert.alert('Connection Error', error);
-  }, [error]);
+    Alert.alert(mode === 'on-device' ? 'Monitoring Error' : 'Connection Error', error);
+  }, [error, mode]);
 
   return (
     <ScrollView className="flex-1 px-2 py-1">
@@ -161,7 +173,7 @@ export default function MonitorScreen() {
 
       <View className="relative mb-4 w-full">
         <MediaStreamView
-          stream={localStream}
+          preview={preview}
           sessionState={sessionState}
           sessionDurationMs={sessionDurationMs}
           inferenceData={inferenceData}

@@ -37,10 +37,8 @@ internal class FrameAnalyzer(
     val faceLimiter = RateLimiter(options.faceFps)
     val phoneLimiter = RateLimiter(options.objectFps)
     val phoneBusy = AtomicBoolean(false)
-    val phoneResult = AtomicReference<PhoneResult?>(null)
+    val phoneResult = AtomicReference<List<Map<String, Any>>?>(null)
   }
-
-  private class PhoneResult(val detections: List<Map<String, Any>>, val inferenceMs: Long)
 
   private val phoneExecutor = Executors.newSingleThreadExecutor()
 
@@ -49,7 +47,6 @@ internal class FrameAnalyzer(
 
   // Only touched on faceExecutor.
   private var faceModel: FaceModel? = null
-  private var cameraFrames = 0L
 
   // Only touched on phoneExecutor.
   private var phoneModel: PhoneModel? = null
@@ -63,7 +60,6 @@ internal class FrameAnalyzer(
       try {
         faceModel = FaceModel(context, options.faceDelegate)
         phoneLoad.get()
-        cameraFrames = 0
         session = next
         onReady(null)
       } catch (e: Throwable) {
@@ -104,7 +100,6 @@ internal class FrameAnalyzer(
     image.use {
       val session = session ?: return
       val model = faceModel ?: return
-      cameraFrames++
 
       val now = SystemClock.elapsedRealtime()
       if (!session.faceLimiter.tryAcquire(now)) return
@@ -116,8 +111,6 @@ internal class FrameAnalyzer(
         detectPhone(session, bitmap, now)
 
         val landmarks = model.detect(bitmap, now)
-        val faceMs = SystemClock.elapsedRealtime() - now
-        val phone = session.phoneResult.getAndSet(null)
 
         // stop() may have been called while the model was running.
         if (this.session !== session) return
@@ -128,10 +121,7 @@ internal class FrameAnalyzer(
             "height" to bitmap.height,
             "landmarks" to landmarks,
             // null means the detector has no new result, an empty list means no phone.
-            "detections" to phone?.detections,
-            "faceMs" to faceMs.toDouble(),
-            "objectMs" to phone?.inferenceMs?.toDouble(),
-            "cameraFrames" to cameraFrames.toDouble()
+            "detections" to session.phoneResult.getAndSet(null)
           )
         )
       } catch (e: Throwable) {
@@ -146,11 +136,7 @@ internal class FrameAnalyzer(
     phoneExecutor.execute {
       try {
         val model = phoneModel ?: return@execute
-        val startedAt = SystemClock.elapsedRealtime()
-        val detections = model.detect(bitmap)
-        session.phoneResult.set(
-          PhoneResult(detections, SystemClock.elapsedRealtime() - startedAt)
-        )
+        session.phoneResult.set(model.detect(bitmap))
       } catch (e: Throwable) {
         onError("Phone detection failed", e)
       } finally {
