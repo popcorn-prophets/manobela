@@ -139,7 +139,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: [
       {
         type: 'bullet',
-        text: 'Maps sends searches and routes to map services. Nothing else is shared',
+        text: 'Maps sends searches, routes, and the area you view to map services',
       },
       {
         type: 'bullet',
@@ -147,10 +147,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         type: 'bullet',
-        text: 'Otherwise, video is sent to the server over an encrypted connection',
+        text: 'Otherwise, video is sent to the server set in Settings. Google and Metered help connect to it and see your IP address',
       },
-      { type: 'bullet', text: 'Live video is NEVER recorded. Uploads are deleted after analysis' },
-      { type: 'bullet', text: 'Only metric statistics are stored locally on your device' },
+      {
+        type: 'bullet',
+        text: 'Live video is NEVER recorded. Uploads are deleted from the server after analysis',
+      },
+      {
+        type: 'bullet',
+        text: 'Results and the names of analyzed videos are stored only on your device',
+      },
       { type: 'bullet', text: 'You have full control. Delete data anytime' },
       { type: 'bullet', text: 'Session logging can be disabled in Settings' },
     ],

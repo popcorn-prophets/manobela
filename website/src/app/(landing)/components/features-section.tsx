@@ -62,7 +62,7 @@ export function FeaturesSection() {
           </h2>
           <p className="text-muted-foreground text-base">
             Manobela monitors driver behavior instantly, alerts unsafe actions immediately, works on
-            any phone, and ensures your data stays private.
+            most phones, and ensures your data stays private.
           </p>
         </div>
 

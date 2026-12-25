@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated:** January 2026
+**Last updated:** December 2026
 
 Welcome to **Manobela** (“we,” “us,” or “our”). These Terms of Service (“Terms”) govern your access to and use of our mobile application **Manobela** (“App”). By downloading, installing, or using the App, you agree to be bound by these Terms.
 
