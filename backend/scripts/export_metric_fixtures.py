@@ -17,7 +17,10 @@ settings.target_fps = 15
 
 from app.services.face_landmarks import ESSENTIAL_LANDMARKS  # noqa: E402
 from app.services.metrics.frame_context import FrameContext  # noqa: E402
-from app.services.metrics.metric_manager import MetricManager  # noqa: E402
+from app.services.metrics.metric_manager import (  # noqa: E402
+    MetricManager,
+    MetricsOutput,
+)
 from app.services.metrics.utils.ear import average_ear  # noqa: E402
 from app.services.metrics.utils.eye_gaze_ratio import (  # noqa: E402
     left_eye_gaze_ratio,
@@ -95,9 +98,12 @@ def seconds(value: float) -> int:
 
 
 # Each segment is (duration in seconds, pose or None without a face, phone confidence).
-CALIBRATE = (2.0, pose(), None)
-SCENARIOS: dict[str, list[tuple[float, Pose | None, float | None]]] = {
-    "blinks": [CALIBRATE] + [(0.14, pose(ear=0.05), None), (1.0, pose(), None)] * 4,
+Segment = tuple[float, Pose | None, float | None]
+
+CALIBRATE: Segment = (2.0, pose(), None)
+BLINK: list[Segment] = [(0.14, pose(ear=0.05), None), (1.0, pose(), None)]
+SCENARIOS: dict[str, list[Segment]] = {
+    "blinks": [CALIBRATE] + BLINK * 4,
     "long_closure": [
         CALIBRATE,
         (7.0, pose(ear=0.05), None),
@@ -201,7 +207,7 @@ SCENARIOS: dict[str, list[tuple[float, Pose | None, float | None]]] = {
 RECALIBRATE_AT = {"off_center_baseline": seconds(2.7)}
 
 
-def flags(output: dict) -> dict[str, bool | int]:
+def flags(output: MetricsOutput) -> dict[str, bool | int]:
     return {
         "face_missing": output["face_missing"],
         "eye_closed": output["eye_closure"]["eye_closed"],
