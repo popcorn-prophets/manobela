@@ -25,8 +25,7 @@ end
 class CI transparent
 
 subgraph CD["CD"]
-  TBE --> ACR[Azure Container Registry]
-  ACR --> Azure[Azure App Service<br/>Linux · B2+ · x3]
+  TBE --> Render[Render]
 
   VWW --> Vercel[Vercel<br/>Edge]
 
@@ -36,7 +35,7 @@ end
 class CD transparent
 
 subgraph Prod["Production"]
-  Azure --> API[Backend Live]
+  Render --> API[Backend Live]
   Vercel --> Web[Website Live]
   Stores --> Mobile[iOS / Android]
   OTA --> Mobile

@@ -61,7 +61,6 @@ _Learn more by visiting the [website](https://manobela.vercel.app/) or the [docu
 [![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
 [![Render](https://img.shields.io/badge/Render-2EC866?style=flat-square&logo=render&logoColor=white)](https://render.com/)
-[![Azure](https://img.shields.io/badge/Azure-%230072C6?style=flat-square)](https://azure.microsoft.com/)
 
 ## Features
 
