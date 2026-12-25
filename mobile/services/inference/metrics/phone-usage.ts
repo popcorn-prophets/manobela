@@ -9,13 +9,16 @@ const MIN_USAGE_MS = 500;
 /** Long enough to ride out one missed detection at 3 fps. */
 const MAX_MISSED_MS = 700;
 
+/** The detector can drop below 1 fps on a slow phone. */
+const MAX_GAP_MS = 2000;
+
 /** Alerts when a phone stays in view, ignoring short detection dropouts. */
 export class PhoneUsageMetric {
-  private readonly usage = new DwellTimer(MIN_USAGE_MS);
+  private readonly usage = new DwellTimer(MIN_USAGE_MS, MAX_GAP_MS);
   private readonly missed: DwellTimer;
 
   constructor(maxMissedMs = MAX_MISSED_MS) {
-    this.missed = new DwellTimer(maxMissedMs);
+    this.missed = new DwellTimer(maxMissedMs, MAX_GAP_MS);
   }
 
   /** @param detections null when the detector has no new result for this frame. */

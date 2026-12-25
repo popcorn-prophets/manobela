@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InferenceEngine, type FrameInput } from '../engine';
 import fixtures from './fixtures/metrics.json';
-import { expandPose, frame, phone, type Pose } from './helpers';
+import { expandPose, flags, frame, phone, type Pose } from './helpers';
 
 const segments = (name: string) =>
   fixtures.scenarios.find((scenario) => scenario.name === name)!.segments;
@@ -107,6 +107,72 @@ describe('gaps and sparse results', () => {
     expect(seen).toEqual([false, false, true, true, true, true, true, false]);
   });
 
+  it.each([
+    ['a missing face', { landmarks: null }, 'face_missing'],
+    ['a turned head', { landmarks: HEAD_TURNED }, 'yaw_alert'],
+    ['closed eyes', { landmarks: EYES_CLOSED }, 'eye_closed'],
+    ['a phone', { landmarks: NEUTRAL, detections: [phone(0.9)] }, 'phone_usage'],
+  ] as const)('does not alert on one frame with %s after a stall', (_, input, key) => {
+    const player = createPlayer(every(100));
+    player.play(2000, { landmarks: NEUTRAL });
+    player.skip(800);
+    const metrics = player.play(0, input as Partial<FrameInput>);
+    expect(flags(metrics)[key]).toBe(false);
+  });
+
+  it('counts a stall while the condition is already running', () => {
+    const player = createPlayer(every(100));
+    player.play(2000, { landmarks: NEUTRAL });
+    player.play(200, { landmarks: null });
+    player.skip(700);
+    expect(player.play(0, { landmarks: null }).face_missing).toBe(true);
+  });
+
+  it.each([
+    ['no face', (player: ReturnType<typeof createPlayer>) => player.play(11_000, {})],
+    ['a camera pause', (player: ReturnType<typeof createPlayer>) => player.skip(11_000)],
+  ])('does not raise the PERCLOS alert on a blink after %s', (_, interrupt) => {
+    const player = createPlayer(every(100));
+    player.play(20_000, { landmarks: NEUTRAL });
+    interrupt(player);
+    expect(player.play(200, { landmarks: EYES_CLOSED }).eye_closure.perclos_alert).toBe(false);
+    // Eyes that stay closed still raise it.
+    expect(player.play(4000, { landmarks: EYES_CLOSED }).eye_closure.perclos_alert).toBe(true);
+  });
+
+  it('forgets PERCLOS samples when the clock goes back', () => {
+    const player = createPlayer(every(100));
+    player.play(10_000, { landmarks: EYES_CLOSED });
+    player.skip(-3_600_000);
+    expect(player.play(1000, { landmarks: NEUTRAL }).eye_closure.perclos).toBeLessThan(0.2);
+  });
+
+  it('measures a full second when recalibrating again right away', () => {
+    const engine = new InferenceEngine();
+    let now = 0;
+    const calibrationTime = () => {
+      const start = now;
+      do now += 50;
+      while (engine.process(frame(now, { landmarks: NEUTRAL })).metrics!.head_pose.calibrating);
+      return now - start;
+    };
+    calibrationTime();
+    for (let i = 0; i < 16; i++) engine.process(frame((now += 50), { landmarks: NEUTRAL }));
+    engine.recalibrateHeadPose();
+    expect(calibrationTime()).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('raises the phone alert when the detector is slower than 1 fps', () => {
+    const player = createPlayer(every(1100));
+    expect(player.play(3300, { detections: [phone(0.9)] }).phone_usage.phone_usage).toBe(true);
+  });
+
+  it('ignores other objects', () => {
+    const player = createPlayer(every(100));
+    const cup = { ...phone(0.9), class_id: 41 };
+    expect(player.play(2000, { detections: [cup] }).phone_usage.phone_usage).toBe(false);
+  });
+
   it('measures a face the same in any frame shape', () => {
     // The same face pixels in a 480x640 frame instead of 320x480.
     const scaled = NEUTRAL.map((value, i) =>
@@ -116,6 +182,21 @@ describe('gaps and sparse results', () => {
       new InferenceEngine().process(frame(0, { landmarks, width, height })).metrics!.eye_closure
         .ear;
     expect(ear(scaled, 480, 640)).toBeCloseTo(ear(NEUTRAL, 320, 480)!, 6);
+  });
+
+  it('smooths gaze and the overlay by the tuned amount', () => {
+    const glance = poseOf('past_limits', 12);
+    const player = createPlayer(every(1000 / 15));
+    player.play(2000, { landmarks: NEUTRAL });
+    // The glance is just past the limit, so smoothing holds it back for four frames.
+    const ms = player.timeUntil({ landmarks: glance }, (m) => m.gaze.gaze_sustained > 0);
+    expect(Math.round((ms * 15) / 1000)).toBe(5);
+
+    const engine = new InferenceEngine();
+    const at = (ms: number, value: number) =>
+      engine.process(frame(ms, { landmarks: new Array(956).fill(value) })).face_landmarks![0];
+    at(0, 0);
+    expect(at(1000 / 15, 1)).toBeCloseTo(0.8);
   });
 
   it('hides landmarks when there is no face', () => {

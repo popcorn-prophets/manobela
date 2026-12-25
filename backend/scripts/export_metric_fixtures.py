@@ -15,6 +15,7 @@ from app.core.config import settings
 # Metrics read this when they are created.
 settings.target_fps = 15
 
+from app.services.face_landmarks import ESSENTIAL_LANDMARKS  # noqa: E402
 from app.services.metrics.frame_context import FrameContext  # noqa: E402
 from app.services.metrics.metric_manager import MetricManager  # noqa: E402
 from app.services.metrics.utils.ear import average_ear  # noqa: E402
@@ -38,7 +39,14 @@ Pose = dict[int, tuple[float, float]]
 
 
 def pose(
-    ear=0.3, mar=0.1, gaze_x=0.5, gaze_y=0.5, yaw=0.0, pitch=0.0, roll=0.0
+    ear=0.3,
+    mar=0.1,
+    gaze_x=0.5,
+    gaze_y=0.5,
+    yaw=0.0,
+    pitch=0.0,
+    roll=0.0,
+    right_gaze_x=None,
 ) -> Pose:
     """Place the landmarks the metrics read so they measure the given values."""
     points: Pose = {}
@@ -60,7 +68,8 @@ def pose(
             points[lower[i]] = (left + 0.025 + 0.03 * i, y + half)
         points[lids[0]] = (left + 0.04, y - half)
         points[lids[1]] = (left + 0.04, y + half)
-        x_ratio = 1 - gaze_x if mirror else gaze_x
+        eye_gaze_x = gaze_x if mirror or right_gaze_x is None else right_gaze_x
+        x_ratio = 1 - eye_gaze_x if mirror else eye_gaze_x
         for index in iris:
             points[index] = (left + 0.08 * x_ratio, y - half + 2 * half * gaze_y)
 
@@ -152,6 +161,40 @@ SCENARIOS: dict[str, list[tuple[float, Pose | None, float | None]]] = {
         (1.0, pose(), 0.8),
         (1.0, pose(), None),
         (1.0, pose(), 0.4),
+    ],
+    # Just inside each limit, which must not alert, then just past it.
+    "inside_limits": [
+        CALIBRATE,
+        (1.5, pose(yaw=44), None),
+        (1.5, pose(pitch=-19), None),
+        (1.5, pose(roll=24), None),
+        (1.5, pose(mar=0.58), None),
+        (1.5, pose(ear=0.145), None),
+        (1.5, pose(gaze_x=0.63), None),
+        (1.5, pose(), 0.48),
+    ],
+    "past_limits": [
+        CALIBRATE,
+        (1.5, pose(yaw=46), None),
+        (1.0, pose(), None),
+        (1.5, pose(pitch=-21), None),
+        (1.0, pose(), None),
+        (1.5, pose(roll=26), None),
+        (1.0, pose(), None),
+        (1.5, pose(mar=0.62), None),
+        (1.0, pose(mar=0.56), None),
+        (1.0, pose(mar=0.52), None),
+        (1.0, pose(ear=0.12), None),
+        (1.0, pose(), None),
+        (1.5, pose(gaze_x=0.67), None),
+        (1.0, pose(), None),
+        (1.5, pose(), 0.52),
+    ],
+    "one_eye_gaze": [
+        CALIBRATE,
+        (1.5, pose(right_gaze_x=0.9), None),
+        (1.0, pose(), None),
+        (1.5, pose(gaze_x=0.9, right_gaze_x=0.5), None),
     ],
 }
 
@@ -246,6 +289,7 @@ def random_features(count: int = 40) -> list[dict]:
 if __name__ == "__main__":
     fixtures = {
         "fps": FPS,
+        "essentialLandmarks": ESSENTIAL_LANDMARKS,
         "features": random_features(),
         "scenarios": [run_scenario(name) for name in SCENARIOS],
     }

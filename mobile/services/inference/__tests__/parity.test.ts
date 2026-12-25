@@ -84,6 +84,17 @@ describe('parity with the Python metrics', () => {
     }
   );
 
+  it('sends the same landmarks to the overlay', () => {
+    // Every coordinate is unique, so a wrong index shows up.
+    const landmarks = Array.from({ length: 478 * 2 }, (_, i) => i);
+    const { face_landmarks } = new InferenceEngine().process(frame(0, { landmarks }));
+    const pairs = (values: number[]) =>
+      values.flatMap((x, i) => (i % 2 === 0 ? [`${x},${values[i + 1]}`] : [])).sort();
+    expect(pairs(face_landmarks!)).toEqual(
+      pairs(fixtures.essentialLandmarks.flatMap((index) => [index * 2, index * 2 + 1]))
+    );
+  });
+
   it.each(['blinks', 'yawns'])('smooths EAR and MAR identically at 15 fps: %s', (name) => {
     const scenario = fixtures.scenarios.find((s) => s.name === name)!;
     const actual = runScenario(scenario);
