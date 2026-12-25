@@ -55,4 +55,6 @@ export interface SignalingTransport {
   disconnect: () => void;
   send: (msg: SignalingMessage) => void;
   onMessage: (handler: (msg: SignalingMessage) => void) => void;
+  /** Called when an open connection is closed by the other side or lost. */
+  onClose: (handler: (event: { code?: number; raw: string }) => void) => void;
 }

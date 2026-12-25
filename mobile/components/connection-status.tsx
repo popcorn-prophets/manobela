@@ -26,7 +26,8 @@ export const ConnectionStatus = ({ sessionState, clientId, error }: ConnectionSt
     return 'IDLE';
   })();
 
-  const truncatedClientId = clientId ? `${clientId.slice(0, 6)}...${clientId.slice(-4)}` : '';
+  const truncatedClientId =
+    clientId && clientId.length > 13 ? `${clientId.slice(0, 6)}...${clientId.slice(-4)}` : clientId;
 
   return (
     <View className="w-full flex-row items-center justify-between px-1 py-1">

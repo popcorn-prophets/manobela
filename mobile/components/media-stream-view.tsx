@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { MediaStream, RTCView } from 'react-native-webrtc';
+import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 import { SessionState } from '@/hooks/useMonitoringSession';
 import { CameraRecordButton } from './camera-record-button';
 import { FacialLandmarkOverlay } from './facial-landmark-overlay';
@@ -14,7 +13,8 @@ import { SpinningLogo } from './spinning-logo';
 import { UserIcon } from 'lucide-react-native';
 
 type MediaStreamViewProps = {
-  stream: MediaStream | null;
+  /** Camera preview that fills the view, or null without a camera. */
+  preview: ReactNode;
   sessionState: SessionState;
   sessionDurationMs?: number;
   inferenceData?: InferenceData | null;
@@ -27,10 +27,10 @@ type MediaStreamViewProps = {
 };
 
 /**
- * Displays a MediaStream (camera view) with optional overlay.
+ * Displays the camera preview with optional overlay.
  */
 export const MediaStreamView = ({
-  stream,
+  preview,
   sessionState,
   sessionDurationMs = 0,
   inferenceData,
@@ -100,7 +100,7 @@ export const MediaStreamView = ({
   const canRecalibrate = sessionState === 'active' && Boolean(onRecalibrateHeadPose);
   const recalibrateActive = canRecalibrate && recalibrateEnabled;
 
-  if (!stream) return null;
+  if (!preview) return null;
 
   return (
     <View
@@ -112,12 +112,7 @@ export const MediaStreamView = ({
         const { width, height } = event.nativeEvent.layout;
         setViewDimensions({ width, height });
       }}>
-      <RTCView
-        streamURL={stream.toURL()}
-        objectFit="cover"
-        style={StyleSheet.absoluteFill}
-        mirror={mirror}
-      />
+      <View style={StyleSheet.absoluteFill}>{preview}</View>
 
       {/* Facial landmarks overlay */}
       {showLandmarks && (

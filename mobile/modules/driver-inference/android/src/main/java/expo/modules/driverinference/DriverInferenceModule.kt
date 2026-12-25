@@ -3,8 +3,6 @@ package expo.modules.driverinference
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
-import android.os.PowerManager
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -27,6 +25,9 @@ import java.util.concurrent.Executors
 private class CameraPermissionException :
   CodedException("ERR_CAMERA_PERMISSION", "Camera permission is not granted", null)
 
+private class PrepareCanceledException :
+  CodedException("ERR_PREPARE_CANCELED", "The camera was released while it was opening", null)
+
 private class CameraNotReadyException :
   CodedException("ERR_CAMERA_NOT_READY", "Call prepare() before start()", null)
 
@@ -46,6 +47,9 @@ class DriverInferenceModule : Module() {
   private var analysis: ImageAnalysis? = null
   private var analyzer: FrameAnalyzer? = null
   private var previewView: CameraPreviewView? = null
+
+  /** Lets release() cancel a prepare() that is still waiting for the camera provider. */
+  private var releaseCount = 0
 
   override fun definition() = ModuleDefinition {
     Name("DriverInference")
@@ -71,15 +75,6 @@ class DriverInferenceModule : Module() {
 
     /** Stops inference and closes the camera. */
     AsyncFunction("release") { release() }.runOnQueue(Queues.MAIN)
-
-    /** PowerManager thermal status from 0 (none) to 6 (shutdown), or -1 below Android 10. */
-    Function("getThermalStatus") {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
-      } else {
-        -1
-      }
-    }
 
     OnDestroy {
       ContextCompat.getMainExecutor(context).execute { release() }
@@ -108,7 +103,11 @@ class DriverInferenceModule : Module() {
     if (analysis != null) return promise.resolve(null)
 
     val future = ProcessCameraProvider.getInstance(context)
+    val startedAtRelease = releaseCount
     future.addListener({
+      if (releaseCount != startedAtRelease) {
+        return@addListener promise.reject(PrepareCanceledException())
+      }
       try {
         if (analysis == null) bindCamera(future.get())
         promise.resolve(null)
@@ -162,11 +161,16 @@ class DriverInferenceModule : Module() {
     )
     camera.cameraInfo.cameraState.removeObservers(owner)
     camera.cameraInfo.cameraState.observe(owner) { state: CameraState ->
-      state.error?.let { sendError("Camera error ${it.code}", it.cause) }
+      val error = state.error ?: return@observe
+      // CameraX retries the other errors itself, such as another app using the camera.
+      if (error.type != CameraState.ErrorType.CRITICAL) return@observe
+      release()
+      sendError("Camera error ${error.code}", error.cause, fatal = true)
     }
   }
 
   private fun release() {
+    releaseCount++
     val useCases = listOfNotNull(preview, analysis)
     analysis?.clearAnalyzer()
     provider?.unbind(*useCases.toTypedArray())
@@ -177,8 +181,9 @@ class DriverInferenceModule : Module() {
     analyzer = null
   }
 
-  private fun sendError(message: String, error: Throwable?) {
+  private fun sendError(message: String, error: Throwable?, fatal: Boolean = false) {
     val detail = error?.message
-    sendEvent("onError", mapOf("message" to if (detail == null) message else "$message: $detail"))
+    val text = if (detail == null) message else "$message: $detail"
+    sendEvent("onError", mapOf("message" to text, "fatal" to fatal))
   }
 }

@@ -1,58 +1,55 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { DataChannelState, useWebRTC } from './useWebRTC';
-import { MediaStream } from 'react-native-webrtc';
+import type { MediaStream } from 'react-native-webrtc';
+import type { InferenceMode } from '@/lib/settings';
+import { DriverInference } from '@/modules/driver-inference';
 import { sessionLogger } from '@/services/logging/session-logger';
 import { InferenceData } from '@/types/inference';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useOnDeviceInference } from './useOnDeviceInference';
+import { useSettings } from './useSettings';
+import { useWebRTCInference } from './useWebRTCInference';
 
 export type SessionState = 'idle' | 'starting' | 'active' | 'stopping';
 
 interface UseMonitoringSessionProps {
-  // WebSocket signaling endpoint
+  // WebSocket signaling endpoint, used when the backend runs inference
   url: string;
-
-  // Local media stream (camera)
-  stream: MediaStream | null;
 }
 
 interface UseMonitoringSessionReturn {
+  // Where inference runs
+  mode: InferenceMode;
+  // Camera stream to preview in WebRTC mode
+  stream: MediaStream | null;
   sessionState: SessionState;
   // Latest data from the session
   inferenceData: InferenceData | null;
   clientId: string | null;
   sessionDurationMs: number;
-  transportStatus: string;
-  connectionStatus: string;
-  dataChannelState: DataChannelState;
   error: string | null;
   hasCamera: boolean;
   errorDetails: string | null;
   start: () => Promise<void>;
   stop: () => Promise<void>;
+  canRecalibrate: boolean;
   recalibrateHeadPose: () => void;
 }
 
 /**
  * Manages the lifecycle of a driver monitoring session.
- * It wraps WebRTC connection and data channel logic for higher-level session handling.
+ * Inference runs on the phone or on the backend, depending on the settings.
  */
 export const useMonitoringSession = ({
   url,
-  stream,
 }: UseMonitoringSessionProps): UseMonitoringSessionReturn => {
-  // Low-level WebRTC management
-  const {
-    clientId,
-    startConnection,
-    cleanup,
-    transportStatus,
-    connectionStatus,
-    dataChannelState,
-    onDataMessage,
-    sendDataMessage,
-    error,
-    errorDetails,
-  } = useWebRTC({ url, stream });
+  const { settings, isLoading } = useSettings();
+  const mode: InferenceMode = DriverInference ? settings.inferenceMode : 'webrtc';
+
+  // Wait for the settings so the wrong source does not open the camera first.
+  const webrtc = useWebRTCInference({ url, enabled: !isLoading && mode === 'webrtc' });
+  const onDevice = useOnDeviceInference(!isLoading && mode === 'on-device');
+  const source = mode === 'on-device' ? onDevice : webrtc;
+  const { status, clientId, onData, start: startSource, stop: stopSource } = source;
 
   // Tracks session lifecycle
   const [sessionState, setSessionState] = useState<SessionState>('idle');
@@ -66,27 +63,12 @@ export const useMonitoringSession = ({
   const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [sessionDurationMs, setSessionDurationMs] = useState(0);
 
-  const setStreamEnabled = useCallback(
-    (enabled: boolean) => {
-      if (!stream) return;
-      stream.getTracks().forEach((track) => {
-        track.enabled = enabled;
-      });
-    },
-    [stream]
-  );
-
-  const sendMonitoringControl = useCallback(
-    (action: 'pause' | 'resume') => {
-      sendDataMessage({ type: 'monitoring-control', action });
-    },
-    [sendDataMessage]
-  );
-
-  // Sync session state with WebRTC connection
+  // Sync session state with the inference source
   useEffect(() => {
-    if (connectionStatus === 'failed') {
+    if (status === 'failed') {
       (async () => {
+        setInferenceData(null);
+        latestInferenceRef.current = null;
         await sessionLogger.endSession();
         setSessionState('idle');
         useSessionStore.getState().setActiveSessionId(null);
@@ -94,16 +76,14 @@ export const useMonitoringSession = ({
       return;
     }
 
-    if (connectionStatus === 'connected' && sessionState === 'starting') {
-      if (!clientId) return;
-
+    if (status === 'connected' && sessionState === 'starting') {
       (async () => {
         await sessionLogger.startSession(clientId);
         setSessionState('active');
         useSessionStore.getState().setActiveSessionId(sessionLogger.getCurrentSessionId());
       })();
     }
-  }, [connectionStatus, sessionState, clientId]);
+  }, [status, sessionState, clientId]);
 
   useEffect(() => {
     if (sessionState === 'active') {
@@ -135,11 +115,12 @@ export const useMonitoringSession = ({
 
   useEffect(() => {
     sessionStateRef.current = sessionState;
+    useSessionStore.getState().setIsMonitoring(sessionState !== 'idle');
   }, [sessionState]);
 
-  // Subscribe to data channel messages
+  // Subscribe to inference results
   useEffect(() => {
-    const handler = (msg: any) => {
+    const handler = (msg: InferenceData) => {
       // Update ref for logging (non-rendering)
       latestInferenceRef.current = msg;
 
@@ -149,11 +130,11 @@ export const useMonitoringSession = ({
       }
     };
 
-    const unsubscribe = onDataMessage(handler);
+    const unsubscribe = onData(handler);
     return () => {
       unsubscribe();
     };
-  }, [onDataMessage]);
+  }, [onData]);
 
   // Log metrics
   useEffect(() => {
@@ -171,39 +152,15 @@ export const useMonitoringSession = ({
     if (sessionState !== 'idle') return;
 
     setSessionState('starting');
-    try {
-      if (connectionStatus === 'connected' && clientId) {
-        setStreamEnabled(true);
-        sendMonitoringControl('resume');
-        return;
-      }
-
-      setStreamEnabled(true);
-      startConnection();
-    } catch (err) {
-      console.error('Failed to start connection:', err);
-      setSessionState('idle');
-    }
-  }, [
-    sessionState,
-    connectionStatus,
-    clientId,
-    setStreamEnabled,
-    sendMonitoringControl,
-    startConnection,
-  ]);
+    startSource();
+  }, [sessionState, startSource]);
 
   // Stops the monitoring session.
   const stop = useCallback(async () => {
     if (sessionState !== 'active') return;
 
     setSessionState('stopping');
-    if (connectionStatus === 'connected') {
-      sendMonitoringControl('pause');
-      setStreamEnabled(false);
-    } else {
-      cleanup();
-    }
+    stopSource();
 
     await sessionLogger.endSession();
 
@@ -212,29 +169,21 @@ export const useMonitoringSession = ({
     setSessionState('idle');
     setInferenceData(null);
     latestInferenceRef.current = null;
-  }, [sessionState, connectionStatus, sendMonitoringControl, setStreamEnabled, cleanup]);
-
-  const recalibrateHeadPose = useCallback(() => {
-    if (dataChannelState === 'open') {
-      sendDataMessage({ type: 'head_pose_recalibrate' });
-    } else {
-      console.warn('Data channel not open for recalibration');
-    }
-  }, [sendDataMessage, dataChannelState]);
+  }, [sessionState, stopSource]);
 
   return {
+    mode,
+    stream: webrtc.stream,
     sessionState,
     clientId,
-    transportStatus,
-    connectionStatus,
-    dataChannelState,
-    hasCamera: stream !== null,
+    hasCamera: source.hasCamera,
     inferenceData,
     sessionDurationMs,
-    error,
-    errorDetails,
+    error: source.error,
+    errorDetails: source.errorDetails,
     start,
     stop,
-    recalibrateHeadPose,
+    canRecalibrate: sessionState === 'active' && source.canRecalibrate,
+    recalibrateHeadPose: source.recalibrateHeadPose,
   };
 };
