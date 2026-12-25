@@ -137,7 +137,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'privacy',
     title: 'Privacy & Data',
     content: [
-      { type: 'bullet', text: 'Maps sends searches and routes to map services. Nothing else is shared' },
+      {
+        type: 'bullet',
+        text: 'Maps sends searches and routes to map services. Nothing else is shared',
+      },
       {
         type: 'bullet',
         text: 'With On-Device Processing on (Android), video never leaves your phone',
