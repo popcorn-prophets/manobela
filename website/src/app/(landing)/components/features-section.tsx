@@ -23,7 +23,8 @@ const mainFeatures = [
   {
     icon: ShieldCheck,
     title: 'Privacy-First',
-    description: 'Your data stays private. No cloud uploads or behavioral tracking.',
+    description:
+      'Camera video is never recorded. On Android, you can keep it on your phone entirely.',
   },
 ];
 
@@ -61,7 +62,7 @@ export function FeaturesSection() {
           </h2>
           <p className="text-muted-foreground text-base">
             Manobela monitors driver behavior instantly, alerts unsafe actions immediately, works on
-            any phone, and ensures your data stays private.
+            most phones, and ensures your data stays private.
           </p>
         </div>
 

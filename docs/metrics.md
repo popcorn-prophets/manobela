@@ -2,7 +2,9 @@
 
 ## Overview
 
-Metrics are computed per frame and returned to the client. Each metric may include a boolean alert flag and additional fields.
+Metrics are computed per frame, by the backend in WebRTC mode and by the app in on-device mode. Each metric may include a boolean alert flag and additional fields.
+
+The on-device version is a port of the backend one. When changing a metric, update both, then run `python -m scripts.export_metric_fixtures` in `backend` and `pnpm test` in `mobile` to check that they match.
 
 ## Metric keys
 

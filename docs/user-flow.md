@@ -1,5 +1,7 @@
 # User Flow
 
+This shows WebRTC mode. In on-device mode, the app analyzes the video itself and the backend is not used.
+
 ```mermaid
 sequenceDiagram
     actor User

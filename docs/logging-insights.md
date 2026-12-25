@@ -44,7 +44,7 @@ erDiagram
 
     SESSIONS {
         string id PK "UUID"
-        string clientId "WebRTC ID / upload name"
+        string clientId "WebRTC ID / on-device / upload name"
         integer startedAt "Unix ms"
         integer endedAt "Unix ms (nullable)"
         integer durationMs "Duration (ms, nullable)"

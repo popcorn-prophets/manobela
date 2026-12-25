@@ -70,8 +70,9 @@ _Learn more by visiting the [website](https://manobela.vercel.app/) or the [docu
 - **Head pose tracking:** Identifies distraction through head movement.
 - **Gaze direction monitoring:** Checks if the driver is looking at the road.
 - **Phone usage detection:** Alerts when the driver uses a phone.
-- **Live video streaming:** WebRTC-based real-time streaming.
-- **Offline video analysis:** Processes recorded sessions for insights.
+- **On-device processing:** Analyzes video on the phone, without a connection (Android).
+- **Server processing:** Streams video to the backend over WebRTC.
+- **Video analysis:** Processes recorded drives for insights.
 - **Real-time alerts:** Audio, haptic, and visual notifications for unsafe behavior.
 - **Session logging:** Tracks driving activity and performance metrics.
 - **Analytics dashboard:** Visualizes driving patterns and metrics.

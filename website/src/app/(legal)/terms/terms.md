@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated:** January 2026
+**Last updated:** December 2026
 
 Welcome to **Manobela** (“we,” “us,” or “our”). These Terms of Service (“Terms”) govern your access to and use of our mobile application **Manobela** (“App”). By downloading, installing, or using the App, you agree to be bound by these Terms.
 
@@ -48,9 +48,9 @@ You may revoke camera permission at any time; however, doing so may limit or dis
 
 ## 6. Data Collection and Privacy
 
-Manobela does not collect, store, or share any user data or camera footage by default.
+Depending on your settings and device, video is analyzed either on your device or on a server. Camera video is not recorded, and uploaded videos are deleted from the server after analysis.
 
-If you enable any optional data logging, data may be stored locally on your device. We will not share this data with third parties unless explicitly stated and authorized by you.
+Monitoring results are stored locally on your device unless you turn off session logging. We do not share this data with third parties.
 
 For more information, please refer to our Privacy Policy.
 
