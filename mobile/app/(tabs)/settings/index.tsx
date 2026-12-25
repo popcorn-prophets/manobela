@@ -14,6 +14,7 @@ import {
   Trash2,
   Globe,
   HelpCircle,
+  Gauge,
   Github,
   Info,
   ShieldCheck,
@@ -30,6 +31,10 @@ import {
   Database,
   Link,
 } from 'lucide-react-native';
+
+// Release builds need the flag, since debug builds are too slow to benchmark.
+const showInferenceBenchmark =
+  __DEV__ || process.env.EXPO_PUBLIC_ENABLE_INFERENCE_BENCHMARK === '1';
 
 const websiteUrl = process.env.EXPO_PUBLIC_WEBSITE_BASE || 'https://manobela.site';
 const githubUrl =
@@ -227,6 +232,13 @@ export default function SettingsScreen() {
           label="Configure URL"
           onPress={() => router.push('/settings/api-urls')}
         />
+        {showInferenceBenchmark && (
+          <SettingRow
+            icon={Gauge}
+            label="Inference Benchmark"
+            onPress={() => router.push('/settings/inference-benchmark')}
+          />
+        )}
       </Section>
 
       <Section title="Danger Zone" destructive>
