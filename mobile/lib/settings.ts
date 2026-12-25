@@ -22,7 +22,8 @@ const DEFAULT_WS_BASE = 'wss://api.manobela.site/ws';
 export const defaultSettings: Settings = {
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE ?? DEFAULT_API_BASE,
   wsBaseUrl: process.env.EXPO_PUBLIC_WS_BASE ?? DEFAULT_WS_BASE,
-  inferenceMode: 'webrtc',
+  // getInferenceMode() uses WebRTC where this is not available, such as on iOS.
+  inferenceMode: 'on-device',
 
   enableSpeechAlerts: true,
   enableHapticAlerts: true,
@@ -38,7 +39,9 @@ const mergeSettings = (stored?: Partial<Settings>): Settings => {
     ...defaultSettings,
     ...(api ? { apiBaseUrl: api } : {}),
     ...(ws ? { wsBaseUrl: ws } : {}),
-    ...(stored?.inferenceMode === 'on-device' ? { inferenceMode: 'on-device' } : {}),
+    ...(stored?.inferenceMode === 'on-device' || stored?.inferenceMode === 'webrtc'
+      ? { inferenceMode: stored.inferenceMode }
+      : {}),
     ...(typeof stored?.enableSpeechAlerts === 'boolean'
       ? { enableSpeechAlerts: stored.enableSpeechAlerts }
       : {}),
