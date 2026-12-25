@@ -30,6 +30,17 @@ export const formatJsonFull = (value: unknown) => {
   }
 };
 
+/** Formats as HH:MM:SS.mmm, which parseTimestampSeconds reads. */
+export const formatTimestamp = (timestampMs: number) => {
+  const total = Math.max(0, Math.round(timestampMs));
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+  const seconds = Math.floor(total / 1000);
+  return (
+    `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:` +
+    `${pad(seconds % 60)}.${pad(total % 1000, 3)}`
+  );
+};
+
 export const parseTimestampSeconds = (timestamp: string) => {
   const match = timestamp.match(/^(\d+):(\d+):(\d+)\.(\d{1,3})$/);
   if (!match) return null;

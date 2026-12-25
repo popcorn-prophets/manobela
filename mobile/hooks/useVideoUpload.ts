@@ -4,29 +4,51 @@ import { useEffect, useRef, useState } from 'react';
 
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import type { SelectedVideo, VideoProcessingResponse } from '@/types/video';
+import type { InferenceMode } from '@/lib/settings';
+import { DriverInference } from '@/modules/driver-inference';
+import { analyzeVideo } from '@/services/inference/analyze-video';
 import { sessionLogger } from '@/services/logging/session-logger';
+import { useSessionStore } from '@/stores/sessionStore';
+
+const KEEP_AWAKE_TAG = 'video-analysis';
 
 type UseVideoUploadResult = {
   selectedVideo: SelectedVideo | null;
   uploadProgress: number;
+  // Percentage analyzed, or null when the backend does it and progress is unknown
+  analysisProgress: number | null;
   isUploading: boolean;
   isProcessing: boolean;
   error: string | null;
   result: VideoProcessingResponse | null;
   handleSelectVideo: () => Promise<void>;
-  handleUpload: () => void;
+  handleAnalyze: () => void;
+  handleCancel: () => void;
 };
 
-export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
+interface UseVideoUploadProps {
+  apiBaseUrl: string;
+
+  // Whether to analyze on this phone or on the backend
+  mode: InferenceMode;
+}
+
+/**
+ * Picks a video and analyzes it on this phone or on the backend.
+ */
+export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVideoUploadResult => {
   const [selectedVideo, setSelectedVideo] = useState<SelectedVideo | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [analysisProgress, setAnalysisProgress] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoProcessingResponse | null>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const analysisRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -38,8 +60,20 @@ export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
         xhrRef.current.abort();
         xhrRef.current = null;
       }
+      analysisRef.current?.abort();
     };
   }, []);
+
+  // Live monitoring needs the processing power more.
+  useEffect(
+    () =>
+      useSessionStore.subscribe(({ isMonitoring }) => {
+        if (!isMonitoring || !analysisRef.current) return;
+        analysisRef.current.abort();
+        setError('Analysis stopped because live monitoring started.');
+      }),
+    []
+  );
 
   const normalizeVideoName = (name: string, mimeType?: string | null) => {
     const safeName = name.trim() || 'upload';
@@ -97,8 +131,71 @@ export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
     });
   };
 
-  const handleUpload = () => {
+  const logToInsights = (response: VideoProcessingResponse, videoName: string) => {
+    sessionLogger.logUploadedVideo(response, videoName).catch((err) => {
+      console.error('Failed to log uploaded video session:', err);
+      Alert.alert(
+        'Warning',
+        'Video processed successfully but could not be saved to insights. You can still view the results above.'
+      );
+    });
+  };
+
+  const analyzeOnDevice = async (video: SelectedVideo) => {
+    if (!DriverInference || analysisRef.current) return;
+    if (useSessionStore.getState().isMonitoring) {
+      setError('Stop live monitoring before analyzing a video.');
+      return;
+    }
+
+    const controller = new AbortController();
+    analysisRef.current = controller;
+    setIsProcessing(true);
+    setAnalysisProgress(0);
+    setError(null);
+    setResult(null);
+
+    try {
+      await activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+      const response = await analyzeVideo(DriverInference, video.uri, {
+        signal: controller.signal,
+        onProgress: (percent) => {
+          if (mountedRef.current) setAnalysisProgress(percent);
+        },
+      });
+      if (!response) return;
+      logToInsights(response, video.name);
+      if (mountedRef.current) setResult(response);
+    } catch (err) {
+      console.error('Failed to analyze video:', err);
+      if (mountedRef.current && !controller.signal.aborted) {
+        setError(err instanceof Error ? err.message : 'Could not analyze this video.');
+      }
+    } finally {
+      analysisRef.current = null;
+      void deactivateKeepAwake(KEEP_AWAKE_TAG);
+      if (mountedRef.current) {
+        setIsProcessing(false);
+        setAnalysisProgress(null);
+      }
+    }
+  };
+
+  const handleCancel = () => {
+    analysisRef.current?.abort();
+    xhrRef.current?.abort();
+  };
+
+  const handleAnalyze = () => {
     if (!selectedVideo) return;
+    if (mode === 'on-device') {
+      void analyzeOnDevice(selectedVideo);
+    } else {
+      uploadToBackend(selectedVideo);
+    }
+  };
+
+  const uploadToBackend = (video: SelectedVideo) => {
     if (!apiBaseUrl) {
       Alert.alert('Missing API URL', 'Configure your API base URL in Settings.');
       return;
@@ -119,9 +216,9 @@ export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
 
     const formData = new FormData();
     formData.append('video', {
-      uri: selectedVideo.uri,
-      name: selectedVideo.name,
-      type: selectedVideo.mimeType,
+      uri: video.uri,
+      name: video.name,
+      type: video.mimeType,
     } as unknown as Blob);
 
     const xhr = new XMLHttpRequest();
@@ -171,21 +268,7 @@ export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
           }));
           setResult({ ...parsed, frames: trimmedFrames });
 
-          // Log the uploaded video to the database for insights
-          if (selectedVideo) {
-            sessionLogger
-              .logUploadedVideo(parsed, selectedVideo.name)
-              .then(() => {
-                console.log('Successfully logged uploaded video to insights');
-              })
-              .catch((err) => {
-                console.error('Failed to log uploaded video session:', err);
-                Alert.alert(
-                  'Warning',
-                  'Video processed successfully but could not be saved to insights. You can still view the results above.'
-                );
-              });
-          }
+          logToInsights(parsed, video.name);
         } catch {
           setError('Upload succeeded but response could not be parsed.');
         }
@@ -224,11 +307,13 @@ export const useVideoUpload = (apiBaseUrl: string): UseVideoUploadResult => {
   return {
     selectedVideo,
     uploadProgress,
+    analysisProgress,
     isUploading,
     isProcessing,
     error,
     result,
     handleSelectVideo,
-    handleUpload,
+    handleAnalyze,
+    handleCancel,
   };
 };

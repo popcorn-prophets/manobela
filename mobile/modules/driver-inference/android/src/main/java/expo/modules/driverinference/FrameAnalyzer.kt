@@ -3,7 +3,6 @@ package expo.modules.driverinference
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
-import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import java.util.concurrent.ExecutorService
@@ -75,21 +74,12 @@ internal class FrameAnalyzer(
   fun stop() {
     session = null
     faceExecutor.execute {
-      closeSafely(faceModel)
+      faceModel.closeSafely()
       faceModel = null
     }
     phoneExecutor.execute {
-      closeSafely(phoneModel)
+      phoneModel.closeSafely()
       phoneModel = null
-    }
-  }
-
-  /** MediaPipe rethrows earlier inference errors on close, which would crash the app. */
-  private fun closeSafely(model: AutoCloseable?) {
-    try {
-      model?.close()
-    } catch (e: Throwable) {
-      Log.w("DriverInference", "Failed to close model", e)
     }
   }
 

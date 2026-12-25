@@ -2,6 +2,7 @@ package expo.modules.driverinference
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -15,6 +16,15 @@ private const val PHONE_LABEL = "cell phone"
 
 /** COCO index the overlay and the phone metric expect. */
 private const val PHONE_CLASS_ID = 67
+
+/** MediaPipe rethrows earlier inference errors on close, which would crash the app. */
+internal fun AutoCloseable?.closeSafely() {
+  try {
+    this?.close()
+  } catch (e: Throwable) {
+    Log.w("DriverInference", "Failed to close model", e)
+  }
+}
 
 private fun baseOptions(model: String, delegate: Delegate) =
   BaseOptions.builder()
