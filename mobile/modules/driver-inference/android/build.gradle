@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.driverinference'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.driverinference"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  androidResources {
+    noCompress 'tflite', 'task'
+  }
+}
+
+dependencies {
+  def cameraxVersion = '1.6.2'
+  implementation "androidx.camera:camera-camera2:$cameraxVersion"
+  implementation "androidx.camera:camera-lifecycle:$cameraxVersion"
+  implementation "androidx.camera:camera-view:$cameraxVersion"
+
+  // 1.x requires minSdk 28, the app supports 26.
+  implementation 'com.google.mediapipe:tasks-vision:0.10.35'
+}
