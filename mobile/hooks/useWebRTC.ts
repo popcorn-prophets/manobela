@@ -15,6 +15,12 @@ import { useSettings } from './useSettings';
 import { mapNetworkErrorMessage } from '@/services/network-error';
 import NetInfo from '@react-native-community/netinfo';
 
+// Ends attempts that stall without an error, such as a lost answer.
+const CONNECT_TIMEOUT_MS = 20_000;
+
+// WebSocket close code the backend uses when it is at capacity
+const SERVER_FULL_CODE = 1013;
+
 interface UseWebRTCProps {
   // WebSocket signaling endpoint
   url: string;
@@ -74,6 +80,11 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
   const wasOfflineRef = useRef(false);
   const isOfflineRef = useRef(false);
 
+  // Identifies the current attempt, so an older one can tell it was replaced
+  const attemptRef = useRef(0);
+  // Set while an attempt is negotiating
+  const connectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Last fatal error encountered anywhere in the stack
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +95,47 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
     setError(normalizedMessage);
     setErrorDetails(normalizedMessage ? (rawMessage ?? message) : null);
   }, []);
+
+  const clearConnectTimeout = useCallback(() => {
+    if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
+    connectTimeoutRef.current = null;
+  }, []);
+
+  /**
+   * Full teardown.
+   * Safe to call multiple times.
+   */
+  const cleanup = useCallback(() => {
+    console.log('Cleaning up WebRTC connection...');
+
+    attemptRef.current += 1;
+    clearConnectTimeout();
+
+    transportRef.current?.disconnect();
+    transportRef.current = null;
+
+    // Clear the refs first so events from closing are ignored.
+    const pc = pcRef.current;
+    const channel = dataChannelRef.current;
+    pcRef.current = null;
+    dataChannelRef.current = null;
+    channel?.close();
+    pc?.close();
+
+    setConnectionStatus('closed');
+    setClientId(null);
+    setErrorState('');
+    setDataChannelState('closed');
+  }, [clearConnectTimeout, setErrorState]);
+
+  // Tears down and reports why, which ends the session
+  const failConnection = useCallback(
+    (message: string, rawMessage?: string | null) => {
+      cleanup();
+      setErrorState(message, rawMessage);
+    },
+    [cleanup, setErrorState]
+  );
 
   // Thin wrapper to centralize signaling send
   const sendSignalingMessage = useCallback(
@@ -124,10 +176,17 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
           const sdpMsg = msg as SDPMessage;
           console.log('Received answer, setting remote description');
 
-          await pc.setRemoteDescription({
-            type: sdpMsg.sdpType as RTCSdpType,
-            sdp: sdpMsg.sdp,
-          });
+          try {
+            await pc.setRemoteDescription({
+              type: sdpMsg.sdpType as RTCSdpType,
+              sdp: sdpMsg.sdp,
+            });
+          } catch (err: any) {
+            if (pcRef.current === pc) {
+              failConnection('Could not connect to the server. Please try again.', err?.message);
+            }
+            return;
+          }
 
           console.log('Remote description set successfully');
         } else if (msg.type === MessageType.ICE_CANDIDATE) {
@@ -148,6 +207,15 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
             });
             console.log('Added ICE candidate');
           }
+        } else if (msg.type === MessageType.ERROR) {
+          console.error('Server error:', msg.message);
+          // Without an answer the connection cannot continue. Later errors may be recoverable.
+          if (connectTimeoutRef.current && !pcRef.current?.remoteDescription) {
+            failConnection(
+              'The server could not start the session. Please try again.',
+              msg.message
+            );
+          }
         }
       } catch (err: any) {
         console.error('Error handling signaling message:', err);
@@ -156,7 +224,7 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
 
       signalingHandlers.current.forEach((cb) => cb(msg));
     },
-    [setErrorState]
+    [failConnection, setErrorState]
   );
 
   // Serialize and send JSON messages over the RTCDataChannel
@@ -201,11 +269,21 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
   const initTransport = useCallback(async () => {
     const transport = new WebSocketTransport(url);
     transport.onMessage(handleSignalingMessage);
+    transport.onClose(({ code, raw }) => {
+      // Once connected, video and results no longer need the signaling connection.
+      if (transportRef.current !== transport || !connectTimeoutRef.current) return;
+      failConnection(
+        code === SERVER_FULL_CODE
+          ? 'The server is full. Please try again later.'
+          : mapNetworkErrorMessage(raw),
+        raw
+      );
+    });
     transportRef.current = transport;
     await transport.connect();
     console.log('WebSocket transport connected');
     return transport;
-  }, [url, handleSignalingMessage]);
+  }, [url, handleSignalingMessage, failConnection]);
 
   /**
    * Creates an ordered, reliable data channel.
@@ -232,6 +310,7 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
 
       // @ts-ignore
       channel.onclose = () => {
+        if (dataChannelRef.current !== channel) return;
         console.log('Data channel closed');
         setDataChannelState('closed');
       };
@@ -276,12 +355,15 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
       // Track high-level connection state
       // @ts-ignore
       pc.onconnectionstatechange = () => {
+        if (pcRef.current !== pc) return;
         console.log('Connection state changed to:', pc.connectionState);
-        setConnectionStatus(pc.connectionState);
 
         if (pc.connectionState === 'failed') {
-          setErrorState('WebRTC connection failed');
+          failConnection('Lost connection to the server. Please try again.', 'WebRTC failed');
+          return;
         }
+        if (pc.connectionState === 'connected') clearConnectTimeout();
+        setConnectionStatus(pc.connectionState);
       };
 
       // @ts-ignore
@@ -297,7 +379,7 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
       pcRef.current = pc;
       return pc;
     },
-    [sendSignalingMessage]
+    [sendSignalingMessage, failConnection, clearConnectTimeout]
   );
 
   const replaceOutgoingTracks = useCallback((nextStream: MediaStream | null) => {
@@ -331,36 +413,35 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
    * Starts full WebRTC negotiation.
    */
   const startConnection = useCallback(async () => {
+    if (isOfflineRef.current) {
+      failConnection(mapNetworkErrorMessage('no internet'), 'No internet connection');
+      return;
+    }
+    // Ensure a media stream is available
+    if (!stream) {
+      failConnection('No media stream available');
+      return;
+    }
+
+    cleanup();
+    const attempt = attemptRef.current;
+    const isCurrent = () => attempt === attemptRef.current;
+
+    setConnectionStatus('connecting');
+    connectTimeoutRef.current = setTimeout(
+      () => failConnection(mapNetworkErrorMessage('timed out'), 'Connection timed out'),
+      CONNECT_TIMEOUT_MS
+    );
+
     try {
-      if (isOfflineRef.current) {
-        setConnectionStatus('closed');
-        setErrorState(mapNetworkErrorMessage('no internet'), 'No internet connection');
-        return;
-      }
-      // Ensure a media stream is available
-      if (!stream) {
-        setConnectionStatus('closed');
-        setErrorState('No media stream available');
-        return;
-      }
-
-      // Reset status and error
-      setErrorState('');
-      setConnectionStatus('connecting');
-
       // Initialize signaling transport first
       await initTransport();
-
-      if (isOfflineRef.current) {
-        cleanup();
-        setConnectionStatus('closed');
-        setErrorState(mapNetworkErrorMessage('no internet'), 'No internet connection');
-        return;
-      }
+      if (!isCurrent()) return;
 
       const rtcConfig: RTCConfiguration = {
         ...(await fetchIceServers({ apiBaseUrl: settings.apiBaseUrl })),
       };
+      if (!isCurrent()) return;
 
       // Create peer connection
       const pc = initPeerConnection(rtcConfig);
@@ -380,8 +461,10 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
         offerToReceiveAudio: false,
         offerToReceiveVideo: false,
       });
+      if (!isCurrent()) return;
 
       await pc.setLocalDescription(offer);
+      if (!isCurrent()) return;
 
       // Send the offer
       console.log('Sending offer...');
@@ -394,49 +477,21 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
 
       console.log('Offer sent, waiting for answer...');
     } catch (err: any) {
+      if (!isCurrent()) return;
       console.error('Connection error:', err);
       const raw = String(err?.cause ?? err ?? '');
-
-      const friendly = mapNetworkErrorMessage(raw);
-      setErrorState(friendly, raw);
-      setConnectionStatus('closed');
+      failConnection(mapNetworkErrorMessage(raw), raw);
     }
   }, [
     stream,
-    url,
+    cleanup,
+    failConnection,
     initPeerConnection,
     initTransport,
     initDataChannel,
     sendSignalingMessage,
-    setErrorState,
     settings.apiBaseUrl,
   ]);
-
-  /**
-   * Full teardown.
-   * Safe to call multiple times.
-   */
-  const cleanup = useCallback(() => {
-    console.log('Cleaning up WebRTC connection...');
-
-    transportRef.current?.disconnect();
-    transportRef.current = null;
-
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-
-    if (dataChannelRef.current) {
-      dataChannelRef.current.close();
-      dataChannelRef.current = null;
-    }
-
-    setConnectionStatus('closed');
-    setClientId(null);
-    setErrorState('');
-    setDataChannelState('closed');
-  }, [setErrorState]);
 
   const transportStatus: TransportStatus = transportRef.current?.status ?? 'closed';
 
@@ -450,16 +505,7 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
       if (offlineNow && !wasOfflineRef.current) {
         wasOfflineRef.current = true;
 
-        setConnectionStatus('closed');
-        setErrorState(mapNetworkErrorMessage('no internet'), 'No internet connection');
-
-        transportRef.current?.disconnect();
-        transportRef.current = null;
-
-        const pc = pcRef.current;
-        if (pc) {
-          pc.close();
-        }
+        failConnection(mapNetworkErrorMessage('no internet'), 'No internet connection');
       }
 
       // Reset transition flag when back online
@@ -469,7 +515,7 @@ export const useWebRTC = ({ url, stream }: UseWebRTCProps): UseWebRTCReturn => {
     });
 
     return () => unsubscribe();
-  }, [setErrorState]);
+  }, [failConnection]);
 
   // Clean up existing connection if URL changes to ensure fresh connection with new URL
   useEffect(() => {

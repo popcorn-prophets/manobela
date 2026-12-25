@@ -4,10 +4,14 @@ import { Stack } from 'expo-router';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { useSettings } from '../../../hooks/useSettings';
+import { useSessionStore } from '@/stores/sessionStore';
 import { validateApiBaseUrl, validateWsBaseUrl } from '@/lib/settings';
 
 export default function ApiUrlsScreen() {
   const { settings, isLoading, saveSettings } = useSettings();
+
+  // Changing the server would cut off a running session.
+  const isMonitoring = useSessionStore((state) => state.isMonitoring);
 
   const [apiBaseUrl, setApiBaseUrl] = useState('');
   const [wsBaseUrl, setWsBaseUrl] = useState('');
@@ -101,10 +105,16 @@ export default function ApiUrlsScreen() {
         ) : null}
       </View>
 
-      <Button className="mb-3" disabled={isLoading || !hasChange} onPress={handleSave}>
+      <Button
+        className="mb-3"
+        disabled={isLoading || isMonitoring || !hasChange}
+        onPress={handleSave}>
         <Text>{isLoading ? 'Loading...' : 'Save API'}</Text>
       </Button>
 
+      {isMonitoring ? (
+        <Text className="text-sm text-muted-foreground">Stop monitoring to change these.</Text>
+      ) : null}
       {statusMessage ? <Text className="text-sm text-foreground">{statusMessage}</Text> : null}
     </ScrollView>
   );

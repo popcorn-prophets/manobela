@@ -116,18 +116,18 @@ export default function MonitorScreen() {
 
   // Listen for requests to start monitoring from navigation
   useEffect(() => {
-    if (shouldStartMonitoring && sessionState === 'idle') {
-      clearMonitoringRequest();
-      start();
-    }
+    if (!shouldStartMonitoring || sessionState === 'stopping') return;
+    // Clear it even if already monitoring, or it would restart the session after a stop.
+    clearMonitoringRequest();
+    if (sessionState === 'idle') start();
   }, [shouldStartMonitoring, sessionState, start, clearMonitoringRequest]);
 
   // Listen for requests to stop monitoring from navigation
   useEffect(() => {
-    if (shouldStopMonitoring && sessionState === 'active') {
-      clearMonitoringStopRequest();
-      stop();
-    }
+    if (!shouldStopMonitoring || sessionState === 'starting') return;
+    // Clear it even if not monitoring, or it would stop the next session.
+    clearMonitoringStopRequest();
+    if (sessionState === 'active') stop();
   }, [shouldStopMonitoring, sessionState, stop, clearMonitoringStopRequest]);
 
   const aspectRatio = useMemo(() => {
@@ -156,14 +156,15 @@ export default function MonitorScreen() {
   const lastErrorRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!error) {
+    // Forget the last error on each attempt, so failing the same way twice shows it twice.
+    if (!error || sessionState === 'starting') {
       lastErrorRef.current = null;
       return;
     }
     if (error === lastErrorRef.current) return;
     lastErrorRef.current = error;
     Alert.alert(mode === 'on-device' ? 'Monitoring Error' : 'Connection Error', error);
-  }, [error, mode]);
+  }, [error, mode, sessionState]);
 
   return (
     <ScrollView className="flex-1 px-2 py-1">

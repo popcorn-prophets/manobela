@@ -161,7 +161,11 @@ class DriverInferenceModule : Module() {
     )
     camera.cameraInfo.cameraState.removeObservers(owner)
     camera.cameraInfo.cameraState.observe(owner) { state: CameraState ->
-      state.error?.let { sendError("Camera error ${it.code}", it.cause) }
+      val error = state.error ?: return@observe
+      // CameraX retries the other errors itself, such as another app using the camera.
+      if (error.type != CameraState.ErrorType.CRITICAL) return@observe
+      release()
+      sendError("Camera error ${error.code}", error.cause, fatal = true)
     }
   }
 
@@ -177,8 +181,9 @@ class DriverInferenceModule : Module() {
     analyzer = null
   }
 
-  private fun sendError(message: String, error: Throwable?) {
+  private fun sendError(message: String, error: Throwable?, fatal: Boolean = false) {
     val detail = error?.message
-    sendEvent("onError", mapOf("message" to if (detail == null) message else "$message: $detail"))
+    val text = if (detail == null) message else "$message: $detail"
+    sendEvent("onError", mapOf("message" to text, "fatal" to fatal))
   }
 }

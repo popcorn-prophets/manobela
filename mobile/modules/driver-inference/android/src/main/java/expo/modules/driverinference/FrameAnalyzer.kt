@@ -63,7 +63,10 @@ internal class FrameAnalyzer(
         session = next
         onReady(null)
       } catch (e: Throwable) {
-        stop()
+        // Not stop(), which could close the models of a later start() or run after shutdown().
+        // The phone model is closed by the next stop() or shutdown().
+        closeSafely(faceModel)
+        faceModel = null
         onReady(e)
       }
     }
@@ -125,7 +128,7 @@ internal class FrameAnalyzer(
           )
         )
       } catch (e: Throwable) {
-        onError("Face inference failed", e)
+        if (this.session === session) onError("Face inference failed", e)
       }
     }
   }
@@ -138,7 +141,7 @@ internal class FrameAnalyzer(
         val model = phoneModel ?: return@execute
         session.phoneResult.set(model.detect(bitmap))
       } catch (e: Throwable) {
-        onError("Phone detection failed", e)
+        if (this.session === session) onError("Phone detection failed", e)
       } finally {
         session.phoneBusy.set(false)
       }

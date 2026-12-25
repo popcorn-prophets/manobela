@@ -54,6 +54,8 @@ export const useWebRTCInference = ({
 
   useEffect(() => {
     if (!enabled) return;
+    // Clears errors from network changes while the other mode was in use.
+    cleanup();
     return () => cleanup();
   }, [enabled, cleanup]);
 

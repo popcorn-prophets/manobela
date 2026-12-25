@@ -25,7 +25,8 @@ export type NativeFrame = {
 
 type Events = {
   onFrame: (frame: NativeFrame) => void;
-  onError: (event: { message: string }) => void;
+  /** A fatal error closes the camera. Call prepare() to open it again. */
+  onError: (event: { message: string; fatal: boolean }) => void;
 };
 
 declare class DriverInferenceModule extends NativeModule<Events> {

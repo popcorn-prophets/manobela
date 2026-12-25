@@ -67,6 +67,8 @@ export const useMonitoringSession = ({
   useEffect(() => {
     if (status === 'failed') {
       (async () => {
+        setInferenceData(null);
+        latestInferenceRef.current = null;
         await sessionLogger.endSession();
         setSessionState('idle');
         useSessionStore.getState().setActiveSessionId(null);

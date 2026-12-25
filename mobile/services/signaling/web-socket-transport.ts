@@ -15,6 +15,8 @@ export class WebSocketTransport implements SignalingTransport {
   // Registered listeners
   private handlers: ((msg: SignalingMessage) => void)[] = [];
 
+  private closeHandlers: ((event: { code?: number; raw: string }) => void)[] = [];
+
   constructor(private url: string) {}
 
   /**
@@ -30,11 +32,12 @@ export class WebSocketTransport implements SignalingTransport {
 
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(this.url);
+      // Set now so disconnect() also works while connecting.
+      this.ws = ws;
 
       // Establish connection
       ws.onopen = () => {
         this.status = 'open';
-        this.ws = ws;
         resolve();
       };
 
@@ -57,7 +60,11 @@ export class WebSocketTransport implements SignalingTransport {
         (error as { cause?: unknown }).cause = raw;
 
         console.error('Websocket error', e);
-        this.status = 'closed';
+        // An open connection is handled by onclose, which follows.
+        if (this.status === 'connecting') {
+          this.status = 'closed';
+          this.ws = null;
+        }
         reject(error);
       };
 
@@ -77,8 +84,10 @@ export class WebSocketTransport implements SignalingTransport {
           return;
         }
 
+        const wasOpen = this.status === 'open';
         this.status = 'closed';
         this.ws = null;
+        if (wasOpen) this.closeHandlers.forEach((cb) => cb({ code: event?.code, raw }));
       };
     });
   }
@@ -102,6 +111,11 @@ export class WebSocketTransport implements SignalingTransport {
     this.handlers.push(handler);
   }
 
+  /** Registers a handler for an open connection closing for any reason but disconnect(). */
+  onClose(handler: (event: { code?: number; raw: string }) => void) {
+    this.closeHandlers.push(handler);
+  }
+
   /**
    * Closes the WebSocket connection and clears internal state.
    * Event handlers are removed to avoid callbacks during teardown.
@@ -112,6 +126,7 @@ export class WebSocketTransport implements SignalingTransport {
     this.status = 'closing';
 
     // Prevent callbacks during teardown
+    this.ws.onopen = null;
     this.ws.onerror = null;
     this.ws.onclose = null;
     this.ws.onmessage = null;
