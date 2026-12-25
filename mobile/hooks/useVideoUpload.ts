@@ -15,11 +15,23 @@ import { useSessionStore } from '@/stores/sessionStore';
 
 const KEEP_AWAKE_TAG = 'video-analysis';
 
+// The picker copies every selected video here and never removes it.
+const PICKER_CACHE_DIR = `${FileSystem.cacheDirectory}ImagePicker/`;
+
+const deleteCopy = (uri: string) => {
+  if (!uri.startsWith(PICKER_CACHE_DIR)) return;
+  FileSystem.deleteAsync(uri, { idempotent: true }).catch((err) =>
+    console.warn('Failed to delete video copy', err)
+  );
+};
+
 type UseVideoUploadResult = {
   selectedVideo: SelectedVideo | null;
   uploadProgress: number;
   // Percentage analyzed, or null when the backend does it and progress is unknown
   analysisProgress: number | null;
+  // Whether the picker is open or still copying the video
+  isSelecting: boolean;
   isUploading: boolean;
   isProcessing: boolean;
   error: string | null;
@@ -43,6 +55,7 @@ export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVi
   const [selectedVideo, setSelectedVideo] = useState<SelectedVideo | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [analysisProgress, setAnalysisProgress] = useState<number | null>(null);
+  const [isSelecting, setIsSelecting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +76,9 @@ export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVi
       analysisRef.current?.abort();
     };
   }, []);
+
+  // Remove copies left from the last time the app was open.
+  useEffect(() => deleteCopy(PICKER_CACHE_DIR), []);
 
   // Live monitoring needs the processing power more.
   useEffect(
@@ -95,6 +111,18 @@ export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVi
   };
 
   const handleSelectVideo = async () => {
+    setIsSelecting(true);
+    try {
+      await selectVideo();
+    } catch (err) {
+      console.error('Failed to select video:', err);
+      setError('Could not open this video.');
+    } finally {
+      setIsSelecting(false);
+    }
+  };
+
+  const selectVideo = async () => {
     setError(null);
     setResult(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -122,6 +150,7 @@ export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVi
     const durationMs = asset.duration ?? undefined;
     const mimeType = normalizeVideoMimeType(name, asset.mimeType);
 
+    if (selectedVideo && selectedVideo.uri !== asset.uri) deleteCopy(selectedVideo.uri);
     setSelectedVideo({
       uri: asset.uri,
       name,
@@ -308,6 +337,7 @@ export const useVideoUpload = ({ apiBaseUrl, mode }: UseVideoUploadProps): UseVi
     selectedVideo,
     uploadProgress,
     analysisProgress,
+    isSelecting,
     isUploading,
     isProcessing,
     error,

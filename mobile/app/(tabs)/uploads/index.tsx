@@ -35,6 +35,7 @@ export default function UploadsScreen() {
     selectedVideo,
     uploadProgress,
     analysisProgress,
+    isSelecting,
     isUploading,
     isProcessing,
     error,
@@ -115,7 +116,7 @@ export default function UploadsScreen() {
           </>
         )}
 
-        <Button onPress={handleSelectVideo} variant="secondary" disabled={isBusy}>
+        <Button onPress={handleSelectVideo} variant="secondary" disabled={isBusy || isSelecting}>
           <FileVideoCamera color={colors.primary} size={18} />
           <Text>Select Video</Text>
         </Button>
@@ -150,7 +151,7 @@ export default function UploadsScreen() {
             <Text>Cancel</Text>
           </Button>
         ) : (
-          <Button onPress={handleAnalyze} disabled={!selectedVideo}>
+          <Button onPress={handleAnalyze} disabled={!selectedVideo || isSelecting}>
             {isOnDevice ? (
               <ScanFace color={colors.background} size={18} />
             ) : (

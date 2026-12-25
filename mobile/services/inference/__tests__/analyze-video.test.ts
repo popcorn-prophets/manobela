@@ -67,6 +67,11 @@ describe('analyzeVideo', () => {
     expect(long.nextVideoFrame).not.toHaveBeenCalled();
     expect(long.closeVideo).toHaveBeenCalledOnce();
 
+    // The duration can be missing from the file.
+    const unknown = createSource([{}, { timestampMs: 301_000 }, {}], 0);
+    await expect(run(unknown)).rejects.toThrow('up to 5 minutes');
+    expect(unknown.closeVideo).toHaveBeenCalledOnce();
+
     await expect(run(createSource([]))).rejects.toThrow('no readable frames');
   });
 });

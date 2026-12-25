@@ -72,13 +72,17 @@ internal class VideoDecoder(
       height = (uprightHeight * scale).roundToInt()
 
       // Match the whole format, since hardware decoders may not support 10-bit video.
-      val decoderName = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)
-        ?: throw IOException(UNSUPPORTED_MESSAGE)
+      val decoderName = findDecoder() ?: throw IOException(UNSUPPORTED_MESSAGE)
 
       format.setInteger(MediaFormat.KEY_COLOR_FORMAT, CodecCapabilities.COLOR_FormatYUV420Flexible)
       // Frames are rotated here, so the decoder must not do it too.
       format.setInteger(MediaFormat.KEY_ROTATION, 0)
-      codec = openCodec(decoderName)
+      codec = try {
+        openCodec(decoderName)
+      } catch (e: Exception) {
+        Log.w("DriverInference", "Video decoder failed to open", e)
+        openSoftwareCodec(e)
+      }
     } catch (e: Throwable) {
       extractor.release()
       throw e
@@ -89,12 +93,32 @@ internal class VideoDecoder(
   fun next(): Frame? =
     try {
       decodeNext()
-    } catch (e: IllegalStateException) {
+    } catch (e: Exception) {
       // Hardware decoders can fail on some formats, or when the phone is short on memory.
       Log.w("DriverInference", "Video decoder failed", e)
-      if (!switchToSoftware()) throw IOException(UNSUPPORTED_MESSAGE, e)
+      // Codec messages mean nothing to users.
+      if (usingSoftware) throw IOException(UNSUPPORTED_MESSAGE, e)
+      codec.release()
+      codec = openSoftwareCodec(e)
+      // Start over. Frames that were already returned are skipped.
+      extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+      inputDone = false
+      outputDone = false
       next()
     }
+
+  private fun findDecoder(): String? {
+    val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+    codecs.findDecoderForFormat(format)?.let { return it }
+    if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) return null
+
+    // Decoding slower than real time is fine here, so the frame rate does not matter.
+    val frameRate = format.getInteger(MediaFormat.KEY_FRAME_RATE)
+    format.setString(MediaFormat.KEY_FRAME_RATE, null)
+    return codecs.findDecoderForFormat(format).also {
+      format.setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
+    }
+  }
 
   private fun openCodec(name: String): MediaCodec {
     val codec = MediaCodec.createByCodecName(name)
@@ -108,22 +132,19 @@ internal class VideoDecoder(
     }
   }
 
-  /** Restarts with a software decoder. Frames that were already returned are skipped. */
-  private fun switchToSoftware(): Boolean {
-    if (usingSoftware) return false
+  private fun openSoftwareCodec(cause: Exception): MediaCodec {
     usingSoftware = true
     val mime = format.getString(MediaFormat.KEY_MIME)!!
     val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
       !info.isEncoder && SOFTWARE_PREFIXES.any(info.name::startsWith) &&
         info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-    }?.name ?: return false
+    }?.name ?: throw IOException(UNSUPPORTED_MESSAGE, cause)
 
-    codec.release()
-    codec = openCodec(name)
-    extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-    inputDone = false
-    outputDone = false
-    return true
+    return try {
+      openCodec(name)
+    } catch (e: Exception) {
+      throw IOException(UNSUPPORTED_MESSAGE, e)
+    }
   }
 
   private fun decodeNext(): Frame? {

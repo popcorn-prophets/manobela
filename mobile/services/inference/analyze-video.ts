@@ -14,6 +14,12 @@ export type VideoSource = {
   closeVideo(): Promise<void>;
 };
 
+const checkLength = (ms: number) => {
+  if (ms > MAX_VIDEO_MINUTES * 60_000) {
+    throw new Error(`Choose a video up to ${MAX_VIDEO_MINUTES} minutes long.`);
+  }
+};
+
 /**
  * Analyzes a video on the phone with the same models and metrics as live monitoring.
  *
@@ -27,9 +33,7 @@ export const analyzeVideo = async (
 ): Promise<VideoProcessingResponse | null> => {
   try {
     const { durationMs, width, height } = await source.openVideo(uri, { fps: FPS });
-    if (durationMs > MAX_VIDEO_MINUTES * 60_000) {
-      throw new Error(`Choose a video up to ${MAX_VIDEO_MINUTES} minutes long.`);
-    }
+    checkLength(durationMs);
 
     const engine = new InferenceEngine();
     const frames: VideoFrameResult[] = [];
@@ -39,6 +43,8 @@ export const analyzeVideo = async (
     while (!signal.aborted) {
       const frame = await source.nextVideoFrame();
       if (!frame) break;
+      // Some videos do not state their duration.
+      checkLength(frame.timestampMs);
 
       const { face_landmarks, metrics } = engine.process(frame);
       // Phones are detected on fewer frames, so keep the last boxes to avoid flicker.

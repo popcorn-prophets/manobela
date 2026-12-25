@@ -64,7 +64,7 @@ internal class FrameAnalyzer(
       } catch (e: Throwable) {
         // Not stop(), which could close the models of a later start() or run after shutdown().
         // The phone model is closed by the next stop() or shutdown().
-        closeSafely(faceModel)
+        faceModel.closeSafely()
         faceModel = null
         onReady(e)
       }
