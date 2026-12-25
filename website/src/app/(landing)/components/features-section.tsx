@@ -23,7 +23,7 @@ const mainFeatures = [
   {
     icon: ShieldCheck,
     title: 'Privacy-First',
-    description: 'Your data stays private. No cloud uploads or behavioral tracking.',
+    description: 'Camera video is never recorded. On Android, you can keep it on your phone entirely.',
   },
 ];
 

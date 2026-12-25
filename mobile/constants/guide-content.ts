@@ -95,7 +95,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: [
       {
         type: 'paragraph',
-        text: 'Connection issues: Check internet connection, restart app, verify server URL in Settings, avoid networks with firewalls',
+        text: 'Connection issues: Check internet connection, restart app, verify server URL in Settings, avoid networks with firewalls. On Android, you can also turn on On-Device Processing to monitor without a connection',
       },
       { type: 'spacer', text: '' },
       {
@@ -110,7 +110,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { type: 'spacer', text: '' },
       {
         type: 'paragraph',
-        text: 'Battery: Keep device plugged in during long drives, check low battery warnings',
+        text: 'Battery: Keep device plugged in during long drives, check low battery warnings. On-Device Processing uses more battery',
       },
       { type: 'spacer', text: '' },
       {
@@ -137,9 +137,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'privacy',
     title: 'Privacy & Data',
     content: [
-      { type: 'bullet', text: 'No data shared with third parties' },
-      { type: 'bullet', text: 'Uses secure WebRTC connection with encrypted data channels' },
-      { type: 'bullet', text: 'Video is analyzed in real-time but NEVER recorded or stored' },
+      { type: 'bullet', text: 'Maps sends searches and routes to map services. Nothing else is shared' },
+      {
+        type: 'bullet',
+        text: 'With On-Device Processing on (Android), video never leaves your phone',
+      },
+      {
+        type: 'bullet',
+        text: 'Otherwise, video is sent to the server over an encrypted connection',
+      },
+      { type: 'bullet', text: 'Live video is NEVER recorded. Uploads are deleted after analysis' },
       { type: 'bullet', text: 'Only metric statistics are stored locally on your device' },
       { type: 'bullet', text: 'You have full control. Delete data anytime' },
       { type: 'bullet', text: 'Session logging can be disabled in Settings' },

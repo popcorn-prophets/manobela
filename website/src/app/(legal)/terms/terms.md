@@ -48,9 +48,9 @@ You may revoke camera permission at any time; however, doing so may limit or dis
 
 ## 6. Data Collection and Privacy
 
-Manobela does not collect, store, or share any user data or camera footage by default.
+Depending on your settings and device, video is analyzed either on your device or on a server. Camera video is not recorded, and uploaded videos are deleted from the server after analysis.
 
-If you enable any optional data logging, data may be stored locally on your device. We will not share this data with third parties unless explicitly stated and authorized by you.
+Monitoring results are stored locally on your device unless you turn off session logging. We do not share this data with third parties.
 
 For more information, please refer to our Privacy Policy.
 

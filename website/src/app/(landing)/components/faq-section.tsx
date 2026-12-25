@@ -27,19 +27,19 @@ const faqItems: FaqItem[] = [
     value: 'item-2',
     question: 'How does it work?',
     answer:
-      'The app streams video from your phone to a secure server for analysis. When unsafe behavior is detected, Manobela sends an immediate alert.',
+      'Manobela checks video from your phone camera for signs of drowsiness and distraction, and alerts you right away. On Android, you can choose to analyze the video on your phone. Otherwise, it is streamed over an encrypted connection to a server.',
   },
   {
     value: 'item-3',
     question: 'Does it work on any phone?',
     answer:
-      'Yes. Because inference runs on the server, the phone only needs a camera and an internet connection.',
+      'Most phones with a camera and an internet connection can use server processing. On-device processing is available on Android, works without a connection, and uses more battery.',
   },
   {
     value: 'item-4',
     question: 'Is my data collected or stored?',
     answer:
-      'No. Manobela is designed with privacy in mind. We do not store personal data or track drivers. Only the minimal signals needed for safety are processed.',
+      'We do not record your camera video. With on-device processing, video never leaves your phone. With server processing, uploaded videos are deleted after analysis. Session results are saved only on your phone, and you can turn that off.',
   },
   {
     value: 'item-5',
