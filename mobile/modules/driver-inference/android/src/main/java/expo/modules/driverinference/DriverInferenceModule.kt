@@ -3,6 +3,7 @@ package expo.modules.driverinference
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -51,6 +52,10 @@ class DriverInferenceModule : Module() {
   /** Lets release() cancel a prepare() that is still waiting for the camera provider. */
   private var releaseCount = 0
 
+  // Only touched on videoExecutor.
+  private val videoExecutor = Executors.newSingleThreadExecutor()
+  private var video: VideoAnalyzer? = null
+
   override fun definition() = ModuleDefinition {
     Name("DriverInference")
 
@@ -76,11 +81,48 @@ class DriverInferenceModule : Module() {
     /** Stops inference and closes the camera. */
     AsyncFunction("release") { release() }.runOnQueue(Queues.MAIN)
 
+    /** Opens a video for [nextVideoFrame], replacing any open one. Returns its size and duration. */
+    AsyncFunction("openVideo") { uri: Uri, options: VideoOptions, promise: Promise ->
+      runOnVideoThread(promise) {
+        closeVideo()
+        VideoAnalyzer(context.applicationContext, uri, options).also { video = it }.info
+      }
+    }
+
+    /** Analyzes the next frame. Resolves to null at the end of the video. */
+    AsyncFunction("nextVideoFrame") { promise: Promise ->
+      runOnVideoThread(promise) { video?.next() }
+    }
+
+    AsyncFunction("closeVideo") { promise: Promise ->
+      runOnVideoThread(promise) {
+        closeVideo()
+        null
+      }
+    }
+
     OnDestroy {
+      videoExecutor.execute { closeVideo() }
+      videoExecutor.shutdown()
       ContextCompat.getMainExecutor(context).execute { release() }
     }
 
     View(CameraPreviewView::class) {}
+  }
+
+  private fun runOnVideoThread(promise: Promise, block: () -> Any?) {
+    videoExecutor.execute {
+      try {
+        promise.resolve(block())
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_VIDEO", e.message, e))
+      }
+    }
+  }
+
+  private fun closeVideo() {
+    video?.close()
+    video = null
   }
 
   internal fun attachPreview(view: CameraPreviewView) {

@@ -11,9 +11,7 @@ export type InferenceOptions = {
   objectFps?: number;
 };
 
-export type NativeFrame = {
-  /** Epoch ms when the frame reached the analyzer. */
-  capturedAt: number;
+type FrameResult = {
   /** Size of the upright frame. */
   width: number;
   height: number;
@@ -22,6 +20,19 @@ export type NativeFrame = {
   /** Null when the detector has no new result, empty when it found no phone. */
   detections: ObjectDetection[] | null;
 };
+
+export type NativeFrame = FrameResult & {
+  /** Epoch ms when the frame reached the analyzer. */
+  capturedAt: number;
+};
+
+export type NativeVideoFrame = FrameResult & {
+  /** Position in the video. */
+  timestampMs: number;
+};
+
+/** Size is that of the analyzed frames. */
+export type NativeVideoInfo = { durationMs: number; width: number; height: number };
 
 type Events = {
   onFrame: (frame: NativeFrame) => void;
@@ -34,6 +45,12 @@ declare class DriverInferenceModule extends NativeModule<Events> {
   start(options: InferenceOptions): Promise<void>;
   stop(): Promise<void>;
   release(): Promise<void>;
+
+  /** Opens a video, replacing any open one. */
+  openVideo(uri: string, options: { fps?: number; objectFps?: number }): Promise<NativeVideoInfo>;
+  /** Analyzes the next frame of the open video. Resolves to null at the end. */
+  nextVideoFrame(): Promise<NativeVideoFrame | null>;
+  closeVideo(): Promise<void>;
 }
 
 /** Null on platforms and builds without the native module. */

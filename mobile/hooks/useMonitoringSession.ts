@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { MediaStream } from 'react-native-webrtc';
 import type { InferenceMode } from '@/lib/settings';
-import { DriverInference } from '@/modules/driver-inference';
+import { getInferenceMode } from '@/services/inference/mode';
 import { sessionLogger } from '@/services/logging/session-logger';
 import { InferenceData } from '@/types/inference';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -43,7 +43,7 @@ export const useMonitoringSession = ({
   url,
 }: UseMonitoringSessionProps): UseMonitoringSessionReturn => {
   const { settings, isLoading } = useSettings();
-  const mode: InferenceMode = DriverInference ? settings.inferenceMode : 'webrtc';
+  const mode = getInferenceMode(settings);
 
   // Wait for the settings so the wrong source does not open the camera first.
   const webrtc = useWebRTCInference({ url, enabled: !isLoading && mode === 'webrtc' });
