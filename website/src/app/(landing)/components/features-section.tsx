@@ -23,8 +23,7 @@ const mainFeatures = [
   {
     icon: ShieldCheck,
     title: 'Privacy-First',
-    description:
-      'Camera video is never recorded. On Android, it stays on your phone by default.',
+    description: 'Camera video is never recorded. On Android, it stays on your phone by default.',
   },
 ];
 
