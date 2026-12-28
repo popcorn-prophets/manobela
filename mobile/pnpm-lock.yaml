@@ -216,7 +216,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@25.0.3)(vite@8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@25.0.3)(vite@8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
 
 packages:
 
@@ -4522,8 +4522,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -6917,7 +6917,7 @@ snapshots:
       glob: 13.0.7
       lan-network: 0.1.7
       minimatch: 9.0.9
-      node-forge: 1.4.5
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 3.0.2
@@ -6953,7 +6953,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.6':
     dependencies:
-      node-forge: 1.4.5
+      node-forge: 1.5.0
 
   '@expo/config-plugins@54.0.4(supports-color@8.1.1)':
     dependencies:
@@ -8199,14 +8199,14 @@ snapshots:
       '@urql/core': 5.2.0
       wonka: 6.3.5
 
-  '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.3
     optionalDependencies:
-      vite: 8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -10627,7 +10627,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.5: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 
@@ -11827,7 +11827,7 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  vite@8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1):
+  vite@8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -11836,17 +11836,16 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 25.0.3
-      esbuild: 0.25.12
       fsevents: 2.3.3
       jiti: 1.21.7
       napi-windows-process-start-time: 0.1.0
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@25.0.3)(vite@8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@25.0.3)(vite@8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -11857,7 +11856,7 @@ snapshots:
       tinybench: 6.2.6
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      vite: 8.4.5(@types/node@25.0.3)(esbuild@0.25.12)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@25.0.3)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 25.0.3
